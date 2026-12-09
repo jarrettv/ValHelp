@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import RunBosses from './components/RunBosses';
+import { LIVE_POLL_MS } from './components/livePoll';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
 import WorldMap, { type MapView, type PoiMarker } from './components/WorldMap';
@@ -67,9 +68,23 @@ export default function CharacterTrack() {
   const { id } = useParams<{ id: string }>();
   const [params, setParams] = useSearchParams();
   const char = useQuery({ queryKey: ['char', id], queryFn: () => getJson<CharResp>(`/api/char/${id}`) });
+  // Saves arrive while the page is open (the tracker uploads on every game save). Poll a cheap
+  // version (save count and newest id) as the OBS boss overlay polls, only while the tab is visible,
+  // and refetch the whole character, which reads every save, only when it changed.
+  const version = useQuery({
+    queryKey: ['char-version', id],
+    queryFn: () => getJson<{ snapshots: number; lastSnapshotId: number | null }>(`/api/char/${id}/version`),
+    refetchInterval: LIVE_POLL_MS,
+  });
+  const v = version.data, have = char.data?.snapshots;
+  const stale = !!v && !!have && !char.isFetching
+    && (v.snapshots !== have.length || v.lastSnapshotId !== (have[have.length - 1]?.id ?? null));
+  const refetchChar = char.refetch;
+  useEffect(() => { if (stale) void refetchChar(); }, [stale, v, refetchChar]);
 
   if (char.isPending) return <div className="chars-page"><p>Loading…</p></div>;
-  if (char.isError) return <div className="chars-page"><h1>Character not found</h1><p><Link to="/runs">Runs</Link></p></div>;
+  // A failed poll (e.g. the server restarting) keeps the last data on screen.
+  if (char.isError && !char.data) return <div className="chars-page"><h1>Character not found</h1><p><Link to="/runs">Runs</Link></p></div>;
   const c = char.data;
   if (c.worlds.length === 0)
     return <div className="chars-page"><h1>{c.name}</h1><p>No explored worlds uploaded yet.</p></div>;
@@ -84,8 +99,17 @@ function TrackView({ char, world, initialIndex, onWorld }: {
   char: CharResp; world: CharWorld; initialIndex: number; onWorld: (id: number) => void;
 }) {
   const snaps = char.snapshots;
-  const [index, setIndex] = useState(initialIndex);
-  const snap = snaps[Math.max(0, Math.min(index, snaps.length - 1))];
+  const [picked, setIndex] = useState(initialIndex);
+  // A new save arrived: follow it if the latest save was on screen; else stay on the one picked.
+  const [seenCount, setSeenCount] = useState(snaps.length);
+  if (snaps.length !== seenCount) {
+    setSeenCount(snaps.length);
+    if (picked >= seenCount - 1) setIndex(snaps.length - 1);
+  }
+  // Clamped: saves can also go away (deleted), and this render still runs before the setIndex above lands.
+  const index = Math.max(0, Math.min(picked, snaps.length - 1));
+  const snap = snaps[index];
+  const lastSnapId = snaps[snaps.length - 1]?.id;
   const [spoilers, setSpoilers] = useState(false);
 
   const status = useQuery({
@@ -94,12 +118,14 @@ function TrackView({ char, world, initialIndex, onWorld }: {
     refetchInterval: q => (q.state.data && ['queued', 'processing'].includes(q.state.data.status) ? 10000 : false),
   });
   const tiles = useQuery({
-    queryKey: ['char-tiles', char.id, world.id],
+    // Keyed by the latest save, so a new save's fog is fetched; the old fog stays up meanwhile.
+    queryKey: ['char-tiles', char.id, world.id, lastSnapId],
     queryFn: async () => {
       const r = await fetch(`/api/char/${char.id}/worlds/${world.id}/tiles`);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return new Fog(parseTiles(await r.arrayBuffer()));
     },
+    placeholderData: prev => prev,
     staleTime: Infinity,
   });
   // The character at the selected save: vitals, food, inventory.

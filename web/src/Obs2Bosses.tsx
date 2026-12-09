@@ -94,7 +94,7 @@ export default function Obs2Bosses() {
   const { code } = useParams<{ code: string }>();
   const [sp] = useSearchParams();
   const demo = code === 'demo';
-  const { data, isPending, isError } = useQuery<RunProgress>({
+  const { data, isPending } = useQuery<RunProgress>({
     queryKey: ['obs-run', code, sp.get('character')],
     queryFn: async () => {
       const q = sp.get('character') ? `?character=${encodeURIComponent(sp.get('character')!)}` : '';
@@ -108,6 +108,7 @@ export default function Obs2Bosses() {
 
   if (demo) return <BossesView run={DEMO_RUN} params={sp} fixed />;
   if (isPending) return null;
-  if (isError || !data) return <div className="ob-root ob-fixed ob-empty">No tracked run yet</div>;
+  // A failed poll (the server restarting) keeps the last run on stream; the message is only for no data at all.
+  if (!data) return <div className="ob-root ob-fixed ob-empty">No tracked run yet</div>;
   return <BossesView run={data} params={sp} fixed />;
 }

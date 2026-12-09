@@ -18,6 +18,7 @@ import {
 } from './poiIcons';
 import { type Adornment, adornDataKey, poiAdornments } from './poiAdorn';
 import { contentVisible, VEGVISIR_KEY } from './poiContents';
+import { drawTraderRanges, hasLockIn } from './traderRanges';
 
 // Valheim minimap: 2048 texels, 12 world units per texel, half-pixel offset.
 const TEX_SIZE = 2048;
@@ -77,6 +78,8 @@ export class PoiLayer {
   private items: Item[] = [];
   private buckets: number[][] = [];
   private links: VegvisirLink[] = [];
+  /** Shown trader-like locations (see traderRanges.ts). */
+  private lockIn: PoiMarker[] = [];
   private key: unknown[] = [];
   /** Clickable markers from the last frame, in draw order (topmost last). */
   private drawn: Drawn[] = [];
@@ -103,6 +106,7 @@ export class PoiLayer {
     items.sort((a, b) => b.lod - a.lod);
     this.items = items;
     this.links = vegvisirLinks(pois, items);
+    this.lockIn = items.filter(it => hasLockIn(it.poi)).map(it => it.poi);
     this.buckets = Array.from({ length: SPATIAL_CELLS * SPATIAL_CELLS }, () => []);
     items.forEach((it, i) => this.buckets[cellOf(it.uy) * SPATIAL_CELLS + cellOf(it.ux)].push(i));
   }
@@ -134,6 +138,9 @@ export class PoiLayer {
       if (x < -MARGIN_PX || x > v.width + MARGIN_PX || y < -MARGIN_PX || y > v.height + MARGIN_PX) continue;
       shown.push({ it, x, y });
     }
+
+    // Trader lock-in ranges, under every marker; their legend keys mean shown.
+    drawTraderRanges(ctx, this.lockIn, hidden, v);
 
     const drawn: Drawn[] = [];
     let alpha = -1;

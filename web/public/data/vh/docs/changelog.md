@@ -2,6 +2,10 @@
 
 Tracks notable changes to ValHelp data, docs, and detail screens.
 
+## 2026-12-08
+
+* **See where Haldor, Hildir and the Bog Witch lock in.** Each has 10 possible spots in a world. The first spot that comes within range of a player is placed for good, and the other nine disappear. In the [world map](/worlds)'s **Markers** key, the new **Trader lock-in range** toggles outline that range around every trader and the Forge of Potential. There are two outlines because the range depends on the host's render distance: a 576 m square at **Classic** (the default) and a 563 m radius at **Extreme**. Both follow the game's 64 m zones, so the edges are stepped. On a dedicated server, the server's render distance is the one that counts.
+
 ## 2026-11-25
 
 * **Updated for Valheim 1.0.30.** 19 items need a different idol at the Forge of Potential. The Nord weapons ([AtgeirGold]@"Nord Atgeir", [AxeGold]@"Nord Axe", [FistGold]@"Nord Knucklechains") now take the [Upgrader7Weapon]@"Bloodgold Battle Idol", and [SpearSplitner]@"Splitnir" moves up to Ashlands idols. The [HelmetBerserkerHood]@"Headdress of the Bear" drops to the [Upgrader1Armor]@"Bronze Protection Idol", and several early axes and the [SwordWood]@"Wooden Sword" move down a tier. The spoiler slider follows the new idols.

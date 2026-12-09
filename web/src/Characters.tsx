@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useAuth } from './contexts/AuthContext';
 import RunCard, { type RunItem } from './components/RunCard';
 import { cancelThumbs } from './components/mapThumb';
+import { LIVE_POLL_MS } from './components/livePoll';
 import './Characters.css';
 
 // Runs (character tracking) home: what it is, the tracker download, your
@@ -42,6 +43,7 @@ function PlayerRuns({ userId }: { userId: number }) {
   const runs = useQuery({
     queryKey: ['char-player', userId],
     queryFn: () => fetch(`/api/char/players/${userId}`).then(r => r.json() as Promise<RunItem[]>),
+    refetchInterval: LIVE_POLL_MS,
   });
   return runs.isPending ? <p>Loading…</p> : !runs.data?.length ? <p>No tracked characters.</p> : <RunList runs={runs.data} />;
 }
@@ -55,6 +57,7 @@ function Mine() {
   const chars = useQuery({
     queryKey: ['char-mine'],
     queryFn: () => fetch('/api/char/mine', { credentials: 'include' }).then(r => r.json() as Promise<RunItem[]>),
+    refetchInterval: LIVE_POLL_MS,
   });
   const devices = useQuery({
     queryKey: ['char-devices'],

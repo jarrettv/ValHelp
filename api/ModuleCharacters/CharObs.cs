@@ -18,7 +18,10 @@ namespace ValHelpApi.ModuleCharacters;
 ///             the count in the inventory now, whichever is more
 ///   craft     PlayerStats item crafts (Sealbreaker, Bells)
 ///   ready     Kall only: three Malicious Blood in the inventory
-///   defeated  PlayerStats enemy kills (the player's own kills)
+///   defeated  PlayerStats enemy kills (credited only to players who hit the boss), or the
+///             boss's defeat world key (defeated_eikthyr, ...) among the world keys the
+///             player has seen (PlayerStats knownWorldKeys): set for everyone online when
+///             the boss dies, whoever killed it, trophy or not
 /// A later stage done marks the earlier ones done too. An admin can push a run
 /// ahead of its last save (CharObsAdmin, <see cref="ObsOverride"/>).
 /// </summary>
@@ -67,29 +70,34 @@ public static class CharObs
     public record RunOut(long CharacterId, string Character, DateTime SavedAt, float PlaySeconds, BossOut[] Bosses);
 
     record Step(string Kind, string Label, string Item, string Token, int Need);
-    /// <summary>Kills: the enemy names (Character.m_name) whose death counts.</summary>
-    record Boss(string Key, string Name, string Icon, int Phase, string[] Kills, Step[] Steps);
+    /// <summary>
+    /// Kills: the enemy names (Character.m_name) whose death counts. DefeatKey: the global key
+    /// its death sets (Character.m_defeatSetGlobalKey, all in the GlobalKeys enum).
+    /// </summary>
+    record Boss(string Key, string Name, string Icon, int Phase, string[] Kills, string DefeatKey, Step[] Steps);
 
     static readonly Boss[] Bosses =
     [
-        new("eikthyr", "Eikthyr", "TrophyEikthyr", 1, ["$enemy_eikthyr"],
+        new("eikthyr", "Eikthyr", "TrophyEikthyr", 1, ["$enemy_eikthyr"], "defeated_eikthyr",
             [new("gather", "Deer Trophy", "TrophyDeer", "$item_trophy_deer", 2)]),
-        new("gdking", "The Elder", "TrophyTheElder", 1, ["$enemy_gdking"],
+        new("gdking", "The Elder", "TrophyTheElder", 1, ["$enemy_gdking"], "defeated_gdking",
             [new("gather", "Ancient Seed", "AncientSeed", "$item_ancientseed", 3)]),
-        new("bonemass", "Bonemass", "TrophyBonemass", 1, ["$enemy_bonemass"],
+        new("bonemass", "Bonemass", "TrophyBonemass", 1, ["$enemy_bonemass"], "defeated_bonemass",
             [new("gather", "Withered Bone", "WitheredBone", "$item_witheredbone", 10)]),
-        new("dragon", "Moder", "TrophyDragonQueen", 1, ["$enemy_dragon"],
+        new("dragon", "Moder", "TrophyDragonQueen", 1, ["$enemy_dragon"], "defeated_dragon",
             [new("gather", "Dragon Egg", "DragonEgg", "$item_dragonegg", 3)]),
-        new("goblinking", "Yagluth", "TrophyGoblinKing", 2, ["$enemy_goblinking"],
+        new("goblinking", "Yagluth", "TrophyGoblinKing", 2, ["$enemy_goblinking"], "defeated_goblinking",
             [new("gather", "Fuling Totem", "GoblinTotem", "$item_goblintotem", 5)]),
-        new("seekerqueen", "The Queen", "TrophySeekerQueen", 2, ["$enemy_seekerqueen"],
+        new("seekerqueen", "The Queen", "TrophySeekerQueen", 2, ["$enemy_seekerqueen"], "defeated_queen",
             [new("gather", "Sealbreaker Fragment", "DvergrKeyFragment", "$item_dvergrkeyfragment", 9),
              new("craft", "Sealbreaker", "DvergrKey", "$item_dvergrkey", 1)]),
-        new("fader", "Fader", "TrophyFader", 2, ["$enemy_fader"],
+        new("fader", "Fader", "TrophyFader", 2, ["$enemy_fader"], "defeated_fader",
             [new("gather", "Bell Fragment", "BellFragment", "$item_bellfragment", 9),
              new("craft", "Bell", "Bell", "$item_bell", 3)]),
+        // Kall is beaten when its last phase dies ($enemy_frozenking_p3 sets defeated_frozenking_p3);
+        // the first phase's death ($enemy_frozenking, defeated_frozenking) doesn't count.
         // Each Jotun invasion ends with its Black Ice Core breaking, which drops one Malicious Blood.
-        new("frozenking", "Kall Fimbulbringer", "Bestiary_FrozenKing", 3, ["$enemy_frozenking", "$enemy_frozenking_p3"],
+        new("frozenking", "Kall Fimbulbringer", "Bestiary_FrozenKing", 3, ["$enemy_frozenking_p3"], "defeated_frozenking_p3",
             [new("gather", "Jotun Invasion", "HatefulBlood", "$item_hatefulblood", 3),
              new("ready", "Malicious Blood", "HatefulBlood", "$item_hatefulblood", 3)]),
     ];
@@ -185,8 +193,14 @@ public static class CharObs
         var kills = new Dictionary<string, float>();
         var pickups = new Dictionary<string, float>();
         var crafts = new Dictionary<string, float>();
+        // World keys seen: "defeated_eikthyr" when the key is added, "defeated_eikthyr " (time spent in
+        // a world with it) at each save, "defeated_eikthyr default" while it isn't set.
+        var worldKeys = new HashSet<string>();
         if (root.TryGetProperty("stats", out var stats) && stats.TryGetProperty("0", out var s0))
         {
+            if (s0.TryGetProperty("knownWorldKeys", out var wk))
+                foreach (var (k, v) in Floats(wk))
+                    if (v > 0) worldKeys.Add(k.Trim());
             if (s0.TryGetProperty("enemies", out var en) && en.GetArrayLength() > 0) kills = Floats(en[0]);
             if (s0.TryGetProperty("pickups", out var pk)) pickups = Floats(pk);
             if (s0.TryGetProperty("crafts", out var cr)) crafts = Floats(cr);
@@ -218,7 +232,7 @@ public static class CharObs
 
         return Bosses.Select(b =>
         {
-            bool defeated = b.Kills.Any(k => kills.GetValueOrDefault(k) > 0);
+            bool defeated = b.Kills.Any(k => kills.GetValueOrDefault(k) > 0) || worldKeys.Contains(b.DefeatKey);
             var have = b.Steps.Select(s => s.Kind switch
             {
                 "craft" => (int)crafts.GetValueOrDefault(s.Token),

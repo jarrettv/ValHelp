@@ -28,6 +28,7 @@ public static class CharRead
     {
         var api = app.MapGroup("api/char");
         api.MapGet("{id:long}", Get);
+        api.MapGet("{id:long}/version", Version);
         api.MapGet("{id:long}/worlds/{worldId:long}/tiles", Tiles);
         api.MapGet("{id:long}/snapshots/{sid:long}/worlds/{worldId:long}", SnapshotWorld);
         api.MapGet("{id:long}/snapshots/{sid:long}/player", SnapshotPlayer);
@@ -85,6 +86,22 @@ public static class CharRead
             .OrderByDescending(s => s.FileTime).FirstOrDefaultAsync();
         var latest = last == null ? null : CharEndpoints.Latest(last, worlds.ToDictionary(w => w.Uid, w => w.Id));
         return TypedResults.Ok(new CharacterResp(c.Id, c.Name, owner, viewer == c.UserId, items, snapshots, latest));
+    }
+
+    public record VersionResp(int Snapshots, long? LastSnapshotId);
+
+    /// <summary>
+    /// What an open run page polls: how many saves the character has and the newest id, from the
+    /// snapshot index alone (no save JSON is read). The page refetches the full character (<see cref="Get"/>)
+    /// only when this changes.
+    /// </summary>
+    public static async Task<Ok<VersionResp>> Version(long id, AppDbContext db, HttpContext ctx, CancellationToken cancel)
+    {
+        var v = await db.Set<CharSnapshot>().AsNoTracking().Where(s => s.CharacterId == id)
+            .GroupBy(s => 1).Select(g => new VersionResp(g.Count(), g.Max(s => (long?)s.Id)))
+            .SingleOrDefaultAsync(cancel);
+        ctx.Response.Headers.CacheControl = "no-store";
+        return TypedResults.Ok(v ?? new VersionResp(0, null));
     }
 
     /// <summary>Worlds the characters have fog in.</summary>
