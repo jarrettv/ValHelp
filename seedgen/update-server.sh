@@ -39,8 +39,26 @@ $STEAMCMD +force_install_dir "$VALHEIM_DIR" +login anonymous +quit 2>/dev/null |
 # downloading/temp dirs from an interrupted update leave the manifest stuck in
 # an update-failed state (0x6) that every later run trips over.
 rm -rf "$VALHEIM_DIR/steamapps/downloading" "$VALHEIM_DIR/steamapps/temp"
-if ! $STEAMCMD +force_install_dir "$VALHEIM_DIR" +login anonymous \
-  +app_info_update 1 +app_update 896660 validate +quit; then
+app_update() {
+  $STEAMCMD +force_install_dir "$VALHEIM_DIR" +login anonymous \
+    +app_info_update 1 +app_update 896660 validate +quit
+}
+
+# To patch an install, steamcmd first fetches the depot manifest of the build it
+# has, and Steam refuses old ones ("Failed to get manifest request code, 'Access
+# Denied'"; state 0x6), so no retry ever gets past it. Without the app manifest it
+# checks the files on disk against the current build instead.
+retry_without_manifest() {
+  [ -f "$MANIFEST" ] || return 1
+  echo "[update-server] Update failed; retrying without the old app manifest..." >&2
+  mv "$MANIFEST" "$MANIFEST.old"
+  rm -rf "$VALHEIM_DIR/steamapps/downloading" "$VALHEIM_DIR/steamapps/temp"
+  if app_update; then rm -f "$MANIFEST.old"; return 0; fi
+  mv -f "$MANIFEST.old" "$MANIFEST"
+  return 1
+}
+
+if ! app_update && ! retry_without_manifest; then
   # Don't crash-loop the container over a transient Steam failure when a
   # working server is already installed; the next start retries.
   if [ -f "$VALHEIM_DIR/valheim_server.x86_64" ]; then

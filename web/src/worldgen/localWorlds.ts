@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import type { PoiMarker } from '../components/poiIcons';
 import type { WorldgenStage } from './worldgenTypes';
+import { RULES_VERSION } from './rulesVersion';
 
 /** Worlds a device keeps (may grow for premium users). */
 export const LOCAL_WORLD_LIMIT = 4;
@@ -30,7 +31,10 @@ export interface LocalWorldMeta {
   bytes: number;
   totalMs: number;
   timings: Partial<Record<WorldgenStage, number>>;
+  /** Game version of the rules its locations were placed with. */
   rulesVersion: string;
+  /** The same for its biome variants, once refreshed (the game reassigns those on every load). */
+  variantRules?: string;
   format: number;
 }
 
@@ -115,6 +119,25 @@ async function touch(seed: string) {
   const store = tx.objectStore('meta');
   const meta = await done(store.get(seed)) as LocalWorldMeta | undefined;
   if (meta) store.put({ ...meta, openedAt: Date.now() });
+  await committed(tx);
+}
+
+/** Whether a stored world's biome variants are from other rules than the game's current ones. */
+export const variantsStale = (meta: LocalWorldMeta) => (meta.variantRules ?? meta.rulesVersion) !== RULES_VERSION;
+
+/** Replace a stored world's biome variants; its locations stay as they were placed. */
+export async function updateVariants(seed: string, v: { rulesVersion: string; altBiomes: string; altBiomeGrid: Blob }): Promise<void> {
+  const d = await db();
+  const tx = d.transaction(['meta', 'data'], 'readwrite');
+  const metas = tx.objectStore('meta'), datas = tx.objectStore('data');
+  const [meta, data] = await Promise.all([
+    done(metas.get(seed)) as Promise<LocalWorldMeta | undefined>,
+    done(datas.get(seed)) as Promise<StoredData | undefined>,
+  ]);
+  if (meta && data) {
+    metas.put({ ...meta, variantRules: v.rulesVersion });
+    datas.put({ ...data, altBiomes: v.altBiomes, altBiomeGrid: v.altBiomeGrid });
+  }
   await committed(tx);
 }
 

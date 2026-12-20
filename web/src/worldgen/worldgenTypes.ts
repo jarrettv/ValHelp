@@ -14,7 +14,8 @@ export const STAGE_LABELS: Record<WorldgenStage, string> = {
   contents: 'Contents',
 };
 
-export type WorldgenRequest = { type: 'generate'; seed: string };
+/** 'variants': only the biome variants, for a stored world whose rules are out of date. */
+export type WorldgenRequest = { type: 'generate' | 'variants'; seed: string };
 
 export type WorldgenMessage =
   | { type: 'progress'; stage: WorldgenStage; fraction: number; detail?: string }
@@ -24,4 +25,5 @@ export type WorldgenMessage =
       pois: PoiMarker[]; rulesVersion: string;
       /** Biome variants as seedgen serves them: the sectors (JSON) and the gzipped sector grid. */
       altBiomes: string; altBiomeGrid: Blob }
+  | { type: 'variants'; seed: string; rulesVersion: string; altBiomes: string; altBiomeGrid: Blob }
   | { type: 'error'; message: string };

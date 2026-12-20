@@ -73,7 +73,7 @@ export default function AdminWorldgen() {
       const m = e.data;
       if (m.type === 'progress') setRunning({ stage: m.stage, fraction: m.fraction, detail: m.detail, started });
       else if (m.type === 'error') { setRunning(null); setError(m.message); }
-      else {
+      else if (m.type === 'done') {
         setRunning(null);
         setResult({
           seed: m.seed, seedHash: m.seedHash, bvec: m.bvec, timings: m.timings, pois: m.pois, rulesVersion: m.rulesVersion,

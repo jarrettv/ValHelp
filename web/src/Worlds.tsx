@@ -10,9 +10,10 @@ import { usePinnedWorlds } from './components/pinnedWorlds';
 import PoiCard from './components/PoiCard';
 import WorldsFeedback from './components/WorldsFeedback';
 import { MaximizeButton, useMapMaximized } from './components/MapMaximize';
-import { generateWorld, type GenerateProgress } from './worldgen/generateWorld';
-import { LOCAL_WORLD_LIMIT, deleteLocalWorld, getLocalWorld, listLocalWorlds, saveLocalWorld, type LocalWorldMeta } from './worldgen/localWorlds';
+import { generateWorld, refreshVariants, type GenerateProgress } from './worldgen/generateWorld';
+import { LOCAL_WORLD_LIMIT, deleteLocalWorld, getLocalWorld, listLocalWorlds, saveLocalWorld, updateVariants, variantsStale, type LocalWorldData, type LocalWorldMeta } from './worldgen/localWorlds';
 import { STAGE_LABELS, type WorldgenStage } from './worldgen/worldgenTypes';
+import { RULES_VERSION } from './worldgen/rulesVersion';
 import { track } from './lib/analytics';
 import './Worlds.css';
 
@@ -144,7 +145,7 @@ function ServerWorld({ seed, isOwner, isPublic }: { seed: string; isOwner: boole
 // ── Local worlds: from this device, or generated here ────────────────────────
 
 type LocalState =
-  | { kind: 'loading' }
+  | { kind: 'loading'; variants?: boolean }
   | { kind: 'offer' }
   | { kind: 'full'; worlds: LocalWorldMeta[] }
   | { kind: 'generating'; progress: GenerateProgress; started: number }
@@ -219,12 +220,30 @@ function LocalWorld({ seed, isOwner, pins, autoGenerate }: { seed: string; isOwn
     }
   }
 
+  // A world stored before the game's variant rules changed: its locations stay (the game saves
+  // those), but the game assigns variants anew on every load, so bring them up to date.
+  async function refresh(data: LocalWorldData) {
+    setState({ kind: 'loading', variants: true });
+    const job = refreshVariants(seed);
+    let cancelled = false;
+    cancelRef.current = () => { cancelled = true; job.cancel(); };
+    try {
+      const v = await job.result;
+      if (cancelled) return;
+      await updateVariants(seed, v).catch(() => {});   // shown anyway; tried again next time
+      if (!cancelled) show({ ...data, altBiomes: v.altBiomes, altBiomeGrid: v.altBiomeGrid });
+    } catch {
+      if (!cancelled) show(data);
+    }
+  }
+
   useEffect(() => {
     let alive = true;
     getLocalWorld(seed)
       .then(w => {
         if (!alive) return;
         if (w === 'stale') start();   // made by an older version: regenerate in place
+        else if (w && variantsStale(w.meta)) refresh(w.data);
         else if (w) show(w.data);
         else if (autoGenerate) start();
         else setState({ kind: 'offer' });
@@ -251,7 +270,9 @@ function LocalWorld({ seed, isOwner, pins, autoGenerate }: { seed: string; isOwn
   } : null, [state, seed]);
 
   let overlay: ReactNode = null;
-  if (state.kind === 'loading') overlay = <div className="worlds-pending-msg">Loading…</div>;
+  if (state.kind === 'loading') overlay = (
+    <div className="worlds-pending-msg">{state.variants ? `Updating biome variants to Valheim ${RULES_VERSION}…` : 'Loading…'}</div>
+  );
   else if (state.kind === 'offer') overlay = (
     <div className="worlds-pending-msg worlds-gen">
       <div className="worlds-gen-title"><span className="worlds-gen-seed">{seed}</span> isn&apos;t on this device yet</div>

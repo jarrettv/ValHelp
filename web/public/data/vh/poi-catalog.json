@@ -541,7 +541,7 @@
    "biomes": [
     "Mistlands"
    ],
-   "quantity": 250
+   "quantity": 225
   },
   {
    "prefab": "Mistlands_Giant2",
@@ -793,7 +793,7 @@
    "biomes": [
     "DeepNorth"
    ],
-   "quantity": 135
+   "quantity": 50
   },
   {
    "prefab": "PlaceofMystery1",
@@ -1309,7 +1309,7 @@
    "biomes": [
     "Plains"
    ],
-   "quantity": 100
+   "quantity": 40
   },
   {
    "prefab": "TarPit2",
@@ -1318,7 +1318,7 @@
    "biomes": [
     "Plains"
    ],
-   "quantity": 16
+   "quantity": 10
   },
   {
    "prefab": "TarPit3",
@@ -1327,7 +1327,7 @@
    "biomes": [
     "Plains"
    ],
-   "quantity": 100
+   "quantity": 75
   },
   {
    "prefab": "TheHole01",
@@ -1742,6 +1742,25 @@
    "name": "BroodSwarm Mistlands",
    "biomes": [
     "Mistlands"
+   ]
+  },
+  {
+   "name": "Thistle",
+   "biomes": [
+    "Swamp",
+    "BlackForest"
+   ]
+  },
+  {
+   "name": "Greyling Meadows",
+   "biomes": [
+    "Meadows"
+   ]
+  },
+  {
+   "name": "Statue Swamp",
+   "biomes": [
+    "Swamp"
    ]
   }
  ]

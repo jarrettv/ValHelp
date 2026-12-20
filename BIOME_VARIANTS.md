@@ -26,6 +26,9 @@ spawns, locations and weather. Extracted from the game's `AltBiomeList` asset an
    - **Stacking:** a sector can carry several variants, unless they're marked incompatible.
 5. **When it runs:** at every world load, on the server and on each client. The result isn't
    saved; the game's `*_biomedatacache.bin` holds only the grid's biome and height.
+   So variants follow the running build's rules even in an old world, while its locations stay
+   as first placed. ValHelp does the same: seedgen (`AltBiomeCache`) and stored browser worlds
+   (`variantsStale`) recompute variants when the rules' game version changes.
 
 **Deterministic.** Each biome's sectors are shuffled by `Utils.Shuffle` (assembly_utils:
 Fisher-Yates on Unity's RNG, `Random.Range(0, n + 1)`), seeded just before with
@@ -34,6 +37,9 @@ Fisher-Yates on Unity's RNG, `Random.Range(0, n + 1)`), seeded just before with
 Ported in `seedgen/Vh.WorldGen/Locations/BiomeData.cs` and checked against the game
 (`Vh.WorldGen.Tests`, `AltBiomes_match_game`); the oracle plugin still writes
 `oracle.altbiomes.json` on every job (`DumpAltBiomes` in `seedgen/oracle/OraclePlugin.cs`).
+
+Valheim 1.0.30 briefly raised the edge limits of Dark Meadows (99–299), Ruin Black Forest
+(99–199) and Goblin Plains (99–299); 1.0.32 put them back. The table is 1.0.32.
 
 Defaults for every variant unless noted: enabled, average height 30 to 10000 m, no
 map-quadrant limits.
@@ -53,6 +59,8 @@ Columns:
 | Lantern | all but Ash Lands, Ocean | 0.2 | 3–5 | 500 | 66–199 | |
 | Bones | Swamp, Plains, Mistlands | 0.2 | 1–3 | 2000 | 66–199 | |
 | Menhir | Meadows, Plains | 0.2 | 1–3 | 750 | 33–199 | |
+| Thistle | Swamp, Black Forest | 0.2 | 1–2 | 500 | 33–99 | |
+| Greyling Meadows | Meadows | 0.2 | 1–3 | 500 | 59–199 | |
 | Dark Meadows | Meadows | 0.5 | 2–5 | 1900 | 66–299 | 2 |
 | Peaceful Meadows | Meadows | 0.2 | 1–2 | 1000 | 99–299 | |
 | Dandelion Meadows | Meadows | 0.2 | 1–3 | 500 | 66–199 | |
@@ -66,6 +74,7 @@ Columns:
 | Pinetree Black Forest | Black Forest | 0.2 | 1–5 | 750 | 33–199 | 2 |
 | Blueberry Black Forest | Black Forest | 0.2 | 1–5 | 500 | 33–199 | |
 | Kalhygge Black Forest | Black Forest | 0.2 | 1–2 | 500 | 20–80 | |
+| Statue Swamp | Swamp | 0.2 | 1–3 | 750 | 33–199 | |
 | Hut Swamp | Swamp | 0.2 | 1–3 | 1500 | 33–199 | |
 | Bog Swamp | Swamp | 0.2 | 1–5 | 1500 | 33–145 | |
 | Bat Swamp | Swamp | 0.2 | 1–3 | 2000 | 33–145 | |
@@ -94,6 +103,8 @@ texture override, a forced environment, or forced music.
 - **Lantern**: veg + lost_lantern
 - **Bones**: veg + large_bones, large_bones_half01/02 · spawn + Skeleton_poison
 - **Menhir**: veg + rock_7_meadows · spawn + Skeleton_meadows, Skeleton_plains · ✕ Birch Meadows
+- **Thistle** (since 1.0.30): veg + thistle to pick
+- **Greyling Meadows** (since 1.0.30): spawn + Greyling Horde (groups of 10–12) · ✕ Peaceful Meadows
 - **Dark Meadows**:
   - loc + WoodVillage1 − WoodFarm1
   - spawn + Draugr, Draugr Elite
@@ -124,6 +135,7 @@ texture override, a forced environment, or forced music.
 - **Pinetree Black Forest**: veg + Pinetree_01_blackforest − firtree_blackforest, firtree_many/small_blackforest · ✕ Rock Black Forest
 - **Blueberry Black Forest**: veg + blueberry_bush1
 - **Kalhygge Black Forest** (clear-cut): veg + stubbe many, stubbe pine many − all firtree/pinetree · ✕ Root Black Forest
+- **Statue Swamp** (since 1.0.30): veg + statues · spawn + Skeleton_meadows, Skeleton_plains (night)
 - **Hut Swamp**:
   - veg + swamptree3/4, wooden_path, wood pole log 4 − swamptree1/2
   - loc + SwampHut1 ×3

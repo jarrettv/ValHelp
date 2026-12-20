@@ -131,6 +131,8 @@ public static class SeedGenApi
             PoiCache.EnsureCurrent(options.Value.SeedDir(worldGen, seedHash), seedHash, worldGen);
         if (ArtifactCache.Files.Contains(file))
             ArtifactCache.EnsureCurrent(options.Value.SeedDir(worldGen, seedHash), seedHash, worldGen, artifacts);
+        if (AltBiomeCache.Files.Contains(file))
+            AltBiomeCache.EnsureCurrent(options.Value.SeedDir(worldGen, seedHash), seedHash, worldGen);
         if (!File.Exists(path))
             return Results.NotFound();
 
@@ -144,9 +146,9 @@ public static class SeedGenApi
         }
 
         ctx.Response.Headers.ETag = etag;
-        // pois and the map artifacts change in place on a regen (or an ArtifactCache/PoiCache
-        // version bump): always revalidate (a cheap 304 via the ETag).
-        ctx.Response.Headers.CacheControl = file == "pois" || ArtifactCache.Files.Contains(file)
+        // pois, the map artifacts and the biome variants change in place on a regen (or a
+        // PoiCache/ArtifactCache/AltBiomeCache version change): always revalidate (a cheap 304 via the ETag).
+        ctx.Response.Headers.CacheControl = file == "pois" || ArtifactCache.Files.Contains(file) || AltBiomeCache.Files.Contains(file)
             ? "public, no-cache"
             : "public, max-age=31536000, immutable";
 

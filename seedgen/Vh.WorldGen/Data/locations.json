@@ -1,5 +1,5 @@
 {
- "gameVersion": "1.0.30",
+ "gameVersion": "1.0.32",
  "locations": [
   {
    "name": "StoneCircle",
@@ -8261,7 +8261,7 @@
    "requireNeighbor": 0,
    "notNeighbor": 0,
    "incompatibleAltBiomes": [],
-   "minEdgeSize": 99,
+   "minEdgeSize": 66,
    "maxEdgeSize": 299,
    "minAvgHeight": 30,
    "maxAvgHeight": 10000,
@@ -8448,7 +8448,7 @@
    "requireNeighbor": 0,
    "notNeighbor": 0,
    "incompatibleAltBiomes": [],
-   "minEdgeSize": 99,
+   "minEdgeSize": 33,
    "maxEdgeSize": 199,
    "minAvgHeight": 30,
    "maxAvgHeight": 10000,
@@ -8757,8 +8757,8 @@
     "Lox Plains",
     "Death Plains"
    ],
-   "minEdgeSize": 99,
-   "maxEdgeSize": 299,
+   "minEdgeSize": 66,
+   "maxEdgeSize": 199,
    "minAvgHeight": 30,
    "maxAvgHeight": 10000,
    "belowWorldX": 0,

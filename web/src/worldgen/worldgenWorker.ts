@@ -7,6 +7,7 @@
 //
 // Protocol: post { type: 'generate', seed } and receive 'progress' messages,
 // then 'done' (or 'error'). Stages run in order; each reports 0-1.
+// { type: 'variants', seed } gives just the biome variants ('variants').
 
 import type { WorldgenRequest, WorldgenMessage, WorldgenStage } from './worldgenTypes';
 import { loadWorldgenExports } from './wasmRuntime';
@@ -58,6 +59,22 @@ async function maskPng(rgba: Uint8Array): Promise<Blob> {
   return canvas.convertToBlob({ type: 'image/png' });
 }
 
+/** The biome variants, after LocationsStart. */
+async function variants(ex: Exports) {
+  const altBiomes = ex.AltBiomesJson();
+  const altBiomeGrid = await new Response(new Blob([take(ex.AltBiomeGrid())]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+  return { altBiomes, altBiomeGrid };
+}
+
+/** Just the variants: the terrain grid and its sectors, no locations (~12 s). */
+async function generateVariants(seedName: string) {
+  const ex = await loadWorldgenExports<Exports>();
+  ex.MapStart(ex.SeedHash(seedName), 2);
+  for (let r = 0; r < SIZE; r += BAND) ex.MapRows(r, Math.min(SIZE, r + BAND));
+  const rulesVersion = ex.LocationsStart();
+  post({ type: 'variants', seed: seedName, rulesVersion, ...await variants(ex) });
+}
+
 async function generate(seedName: string) {
   const timings: Record<string, number> = {};
   let t = performance.now();
@@ -90,8 +107,7 @@ async function generate(seedName: string) {
   progress('locations', 0);
   const rulesVersion = ex.LocationsStart();
   // Biome variants (from the sectors placement just built): as seedgen serves them, the grid gzipped.
-  const altBiomes = ex.AltBiomesJson();
-  const altBiomeGrid = await new Response(new Blob([take(ex.AltBiomeGrid())]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+  const { altBiomes, altBiomeGrid } = await variants(ex);
   for (let f = 0; f < 1;) {
     f = ex.LocationsRun(LOCATION_SLICE_MS);
     progress('locations', f, ex.LocationsCurrent());
@@ -114,7 +130,6 @@ async function generate(seedName: string) {
 }
 
 self.onmessage = (e: MessageEvent<WorldgenRequest>) => {
-  if (e.data.type === 'generate') {
-    generate(e.data.seed).catch(err => post({ type: 'error', message: err instanceof Error ? err.message : String(err) }));
-  }
+  const job = e.data.type === 'variants' ? generateVariants(e.data.seed) : generate(e.data.seed);
+  job.catch(err => post({ type: 'error', message: err instanceof Error ? err.message : String(err) }));
 };

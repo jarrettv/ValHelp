@@ -2,6 +2,12 @@
 
 Tracks notable changes to ValHelp data, docs, and detail screens.
 
+## 2026-12-19
+
+* **Maps match Valheim 1.0.32.** The patch changed how big a patch of land must be to become Dark Meadows, a ruin-filled Black Forest or a Goblin Plains, so a few biome variants, and some Fuling huts, tar pits and tower ruins, were off on the [world map](/worlds). Worlds generated from now on have them right.
+* **Biome variants stay up to date on maps you already have.** The game works variants out again each time a world loads, so after a patch they can change even in an old world. The map now does the same, and takes a few seconds the first time you open a stored world. Locations don't move, because the game saves those when the world is created. If you started your world on 1.0.32, remove the map from your device and generate it again to get the new locations.
+* **Three more variants on the map:** Thistle, Greyling Meadows and Statue Swamp, added in 1.0.30.
+
 ## 2026-12-08
 
 * **See where Haldor, Hildir and the Bog Witch lock in.** Each has 10 possible spots in a world. The first spot that comes within range of a player is placed for good, and the other nine disappear. In the [world map](/worlds)'s **Markers** key, the new **Trader lock-in range** toggles outline that range around every trader and the Forge of Potential. There are two outlines because the range depends on the host's render distance: a 576 m square at **Classic** (the default) and a 563 m radius at **Extreme**. Both follow the game's 64 m zones, so the edges are stepped. On a dedicated server, the server's render distance is the one that counts.

@@ -19,6 +19,7 @@
 // its line here. Variant names are the game's (`AltBiome.m_name`).
 
 import { getPoiConfig } from './poiIcons';
+import { RULES_VERSION } from '../worldgen/rulesVersion';
 
 export interface BiomePattern {
   pattern?: string;  // file stem under /img/Patterns; none = tint only
@@ -57,6 +58,9 @@ export const BIOME_PATTERNS: Record<string, BiomePattern> = {
   'Hare Mistlands': { tint: '#c0b0d0', label: 'Hares' },
   'BroodSwarm Mistlands': { tint: '#7a4a9a', label: 'Seeker broods' },
   'Rockless Mistlands': { tint: '#e0d8ec', label: 'Open Mistlands' },
+  Thistle: { tint: '#5f7fd6', label: 'Thistle' },
+  'Greyling Meadows': { tint: '#a07848', label: 'Greylings' },
+  'Statue Swamp': { tint: '#b8b09a', label: 'Statues' },
 };
 
 const PATTERN_BASE = '/img/Patterns/';
@@ -91,13 +95,13 @@ const MAX_STROKES = 3;
 /// creatures or plants. Unlisted variants go innermost, in the game's order.
 const STROKE_PRIORITY: readonly string[] = [
   // Meadows
-  'Dark Meadows', 'Menhir', 'Mushroom', 'Peaceful Meadows',
+  'Dark Meadows', 'Menhir', 'Greyling Meadows', 'Mushroom', 'Peaceful Meadows',
   'Dandelion Meadows', 'Raspberry Meadows', 'Birch Meadows', 'Smalltree Meadows',
   // Black Forest
   'Troll Black Forest', 'Root Black Forest', 'Ruin Black Forest', 'Rock Black Forest',
-  'Pinetree Black Forest', 'Kalhygge Black Forest', 'Blueberry Black Forest',
+  'Pinetree Black Forest', 'Kalhygge Black Forest', 'Blueberry Black Forest', 'Thistle',
   // Swamp
-  'Abomination Swamp', 'Bog Swamp', 'Bones', 'Hut Swamp', 'Bat Swamp',
+  'Abomination Swamp', 'Bog Swamp', 'Statue Swamp', 'Bones', 'Hut Swamp', 'Bat Swamp',
   // Mountain
   'Fortress Mountain', 'Drake Mountain', 'Wolf Mountain',
   // Plains
@@ -171,11 +175,12 @@ export function variantLuts(sectors: AltSector[], slotOf: Map<string, number>): 
 
 /// Everything VectorMap.setPatternOverlay needs for one seed (plus its sectors,
 /// for the hover card), or null when the seed has no variant data (generated
-/// before it was recorded). `urls` overrides where the two files come from (e.g.
+/// before it was recorded). The `v` query is only there to get past copies browsers
+/// cached as immutable: the variants change with the game's rules. `urls` overrides where the two files come from (e.g.
 /// blob: URLs of a world generated in the browser).
 export async function loadPatternOverlay(baseUrl: string, urls?: { sectors: string; grid: string }): Promise<PatternOverlay | null> {
   const [sectorsRes, gridRes] = await Promise.all([
-    fetch(urls?.sectors ?? `${baseUrl}/altbiomes`), fetch(urls?.grid ?? `${baseUrl}/altbiomegrid`)]);
+    fetch(urls?.sectors ?? `${baseUrl}/altbiomes?v=${RULES_VERSION}`), fetch(urls?.grid ?? `${baseUrl}/altbiomegrid?v=${RULES_VERSION}`)]);
   if (!sectorsRes.ok || !gridRes.ok || !gridRes.body) return null;
   const sectors: AltSector[] = await sectorsRes.json();
   const grid = new Uint8Array(await new Response(gridRes.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());

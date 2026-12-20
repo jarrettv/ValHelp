@@ -27,6 +27,7 @@ export function generateWorld(seed: string, onProgress: (p: GenerateProgress) =>
     w.onmessage = (e: MessageEvent<WorldgenMessage>) => {
       const m = e.data;
       if (m.type === 'progress') { if (!settled) onProgress(m); return; }
+      if (m.type === 'variants') return;   // only refreshVariants asks for these
       settled = true;
       busy = null;
       if (m.type === 'error') rej(new Error(m.message));
@@ -53,4 +54,21 @@ export function generateWorld(seed: string, onProgress: (p: GenerateProgress) =>
   busy = cancel;
   result.catch(() => {});
   return { result, cancel };
+}
+
+export interface RefreshedVariants { rulesVersion: string; altBiomes: string; altBiomeGrid: Blob }
+
+/** Work out a seed's biome variants again with the current rules, in a worker of its own. */
+export function refreshVariants(seed: string): { result: Promise<RefreshedVariants>; cancel: () => void } {
+  const w = new Worker(new URL('./worldgenWorker.ts', import.meta.url), { type: 'module' });
+  const result = new Promise<RefreshedVariants>((res, rej) => {
+    w.onmessage = (e: MessageEvent<WorldgenMessage>) => {
+      const m = e.data;
+      if (m.type === 'variants') res({ rulesVersion: m.rulesVersion, altBiomes: m.altBiomes, altBiomeGrid: m.altBiomeGrid });
+      else if (m.type === 'error') rej(new Error(m.message));
+    };
+    w.onerror = e => rej(new Error(e.message || 'The world generator failed to load'));
+    w.postMessage({ type: 'variants', seed });
+  }).finally(() => w.terminate());
+  return { result, cancel: () => w.terminate() };
 }

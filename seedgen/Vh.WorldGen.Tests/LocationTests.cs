@@ -32,6 +32,25 @@ public class LocationTests
         return new Setup(f, rules, alts, biomes, gameAlts);
     }
 
+    /// <summary>The rules we ship (Data/locations.json) are the game's. The other tests use each
+    /// fixture's own rules, so they pass even when the shipped ones are from an older build:
+    /// re-run scripts/export_location_rules.py.</summary>
+    [Theory, MemberData(nameof(Fixtures))]
+    public void Shipped_rules_match_game(string fixture)
+    {
+        var f = OracleFixture.All().Single(x => x.Name == fixture);
+        using var game = JsonDocument.Parse(File.ReadAllText(Path.Combine(f.Dir, "oracle.locations.json")));
+        using var stream = typeof(LocationRule).Assembly.GetManifestResourceStream("locations.json")!;
+        using var ours = JsonDocument.Parse(stream);
+        foreach (var list in new[] { "locations", "altBiomes" })
+        {
+            var g = game.RootElement.GetProperty(list).EnumerateArray().Select(e => JsonSerializer.Serialize(e)).ToList();
+            var o = ours.RootElement.GetProperty(list).EnumerateArray().Select(e => JsonSerializer.Serialize(e)).ToList();
+            var diff = g.Except(o).ToList();
+            Assert.True(g.SequenceEqual(o), $"{f}: {diff.Count} of the game's {list} rules aren't shipped:\n  " + string.Join("\n  ", diff.Take(3)));
+        }
+    }
+
     [Theory, MemberData(nameof(Fixtures))]
     public void Sectors_match_game(string fixture)
     {

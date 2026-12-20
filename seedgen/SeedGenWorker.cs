@@ -95,6 +95,7 @@ public sealed class SeedGenWorker(
             PoiCache.MarkCurrent(outDir);
 
             CollectOracle(job.Id, oracleDir, outDir);
+            AltBiomeCache.MarkCurrent(outDir);
 
             logger.LogInformation("Job #{Id}: generating textures + BVEC", job.Id);
             artifacts.GenerateAll(job.Seed, seedHash, job.WorldGenVersion, outDir, wg);

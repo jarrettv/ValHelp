@@ -17,6 +17,7 @@ import { CardContentsEditor, hasCardContents } from './AdminPoiContents';
 import { usePoiContents } from './components/poiContents';
 import { BIOME_PATTERNS, variantLook, type AltSector } from './components/biomePatterns';
 import { ALT_BIOME_INFO } from './components/altBiomeInfo';
+import { RULES_VERSION } from './worldgen/rulesVersion';
 import './AdminPois.css';
 
 // Admin worklist for POI icons, one row per prefab. Rows come from the POI
@@ -562,7 +563,7 @@ const variantNames = (catalog?: PoiCatalog): string[] =>
   [...new Set([...(catalog?.altBiomes.map(a => a.name) ?? []), ...Object.keys(ALT_BIOME_INFO), ...Object.keys(BIOME_PATTERNS)])];
 
 const fetchAltSectors = async (seed: string): Promise<AltSector[]> => {
-  const res = await fetch(`/api/worlds/${encodeURIComponent(seed)}/altbiomes`);
+  const res = await fetch(`/api/worlds/${encodeURIComponent(seed)}/altbiomes?v=${RULES_VERSION}`);
   return res.ok ? res.json() : [];
 };
 
