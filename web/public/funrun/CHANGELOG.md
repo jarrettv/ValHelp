@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 (alpha 4)
+
+**Map Markers**
+- A new world modifier for Trophy Runs, Map Markers: which places mark themselves on your map once you're near, with the icons from valheim.help's world maps.
+  - **Normal:** as the game does it, traders only.
+  - **Audible:** places you'd hear, within 100 m: wild beehives, shipwrecks, and portals (labelled with the portal's name, which follows renames).
+  - **Fast:** everything Audible shows, plus within 250 m: burial chambers, troll caves, bear caves, sunken crypts, Fuling villages, infested mines, the Charred Fortress, Mörkhalla and the Hole.
+- Markers stay on the map for the rest of the run, across logouts. The run presets all play with Normal; a Custom run's name adds "Audible" or "Fast", and the Fun Games preview shows it.
+
 ## 0.3.0 (alpha 3)
 
 Also includes the run summary from 0.2.0, which wasn't released on its own (see 0.2.0 below).
