@@ -120,6 +120,12 @@ export default function ModFunRun() {
         </>
       )}
 
+      <h2>Special thanks</h2>
+      <p>
+        To <strong>Goathorse</strong> (<a href="https://thunderstore.io/c/valheim/p/oathorse/TrophyHuntMod/" target="_blank" rel="noreferrer">oathorse</a>),
+        the greatest of all time, and the original author of TrophyHuntMod, which inspired FunRun.
+      </p>
+
       <h2>Changelog</h2>
       {changes
         ? <div className="funrun-changelog" dangerouslySetInnerHTML={{ __html: changes }} />
