@@ -5,13 +5,15 @@
 Also includes the run summary from 0.2.0, which wasn't released on its own (see 0.2.0 below).
 
 **Map replay**
-- Once a run is over, the map (M) replays it: your path in gold up to the playback time, with each trophy, death and logout where it happened, and you with your score at that moment. Portals and teleports are dashed white lines, respawns dashed red.
+- Once a run is over, the map (M) replays it: your path in gold up to the playback time, with each trophy, death and logout where it happened (a gold check marks the trophy that finished a biome set), and you with your score at that moment. Portals and teleports are dashed white lines, respawns dashed red.
 - A playback bar at the bottom of the map: Play/Pause, the speed (15x to 480x), Follow (keeps the replay in view; dragging the map stops it), and a track you can click or drag, with a dot for every event (click near one to jump to it).
 - The arrow keys, which the game leaves free: Left and Right step a minute (hold to keep stepping), Up and Down change the speed. The replay takes no other keys, so you can still move with the map open.
 - Runs now record your path: a point every 2 seconds you're on the move, plus every trophy, death and jump. It's kept in a small file per run beside runs.json (about 60 KB for 4 hours) and deleted with the run. Runs started before 0.3.0 have no path for the time before it.
 - The run summary's keys add "M map replay". Opening the map closes the summary.
 - After the run, the trophy pins on the map give way to the replay's markers.
 
+**Test commands**
+- `funrun_info` also shows how many path points the run has recorded.
 
 ## 0.2.0 (alpha 2)
 
