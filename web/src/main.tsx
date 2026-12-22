@@ -22,6 +22,7 @@ import AdminPois from './AdminPois.tsx'
 import AdminWorldgen from './AdminWorldgen.tsx'
 import SeedFinder from './SeedFinder.tsx'
 import TrackerDownload from './TrackerDownload.tsx'
+import ModFunRun from './ModFunRun.tsx'
 import Privacy from './Privacy.tsx'
 import AdminEvents from './AdminEvents.tsx'
 import AdminObsRuns from './AdminObsRuns.tsx'
@@ -107,6 +108,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/characters/:id" element={<CharacterRedirect />} />
             <Route path="/link" element={<LinkDevice />} />
             <Route path="/tracker" element={<TrackerDownload />} />
+            <Route path="/mods/funrun" element={<ModFunRun />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/leaderboard" element={<PlayerLeaderboard />} />
             <Route path="/leaderboard/:category" element={<PlayerLeaderboard />} />
