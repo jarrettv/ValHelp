@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 (alpha 4)
+
+- Special thanks to Goathorse (oathorse), the greatest of all time and the original author of TrophyHuntMod, which inspired FunRun. Now in the README, the mod's description and on valheim.help.
+
 ## 0.4.0 (alpha 4)
 
 **Map Markers**
