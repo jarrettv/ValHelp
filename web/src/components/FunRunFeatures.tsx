@@ -6,6 +6,7 @@ interface Feature {
   icon: string[];
   points: string[];
   soon?: boolean;
+  isNew?: boolean; // just released: a pulsing icon and a New badge
 }
 
 const FEATURES: Feature[] = [
@@ -38,7 +39,7 @@ const FEATURES: Feature[] = [
     icon: ['M3 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M14 15a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
       'M15 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0', 'M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
       'M9 17l5 -1.5', 'M6.5 8.5l7.81 5.37', 'M7 7l8 -1'],
-    points: ['The whole run on one timeline', 'When each trophy dropped', 'Biomes, deaths and logouts'],
+    points: ['Your final score and time', 'When each biome set was finished', 'When each boss fell'],
   },
   {
     title: 'Map replay',
@@ -50,8 +51,8 @@ const FEATURES: Feature[] = [
     title: 'Faster boats',
     icon: ['M2 20a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1',
       'M4 18l-1 -3h18l-1 3', 'M11 12h7l-7 -9v9', 'M8 7l-2 5'],
-    points: ['Less time at sea', 'More time hunting'],
-    soon: true,
+    points: ['Up to 2x top speed', 'Sailing and paddling', 'Less time at sea, more hunting'],
+    isNew: true,
   },
   {
     title: 'Events',
@@ -66,13 +67,19 @@ export default function FunRunFeatures() {
   return (
     <div className="funrun-features">
       {FEATURES.map(f => (
-        <div key={f.title} className={'funrun-feature' + (f.soon ? ' soon' : '')}>
-          <svg viewBox="0 0 24 24" width={32} height={32} fill="none" stroke="currentColor" strokeWidth={1.75}
-            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            {f.icon.map(d => <path key={d} d={d} />)}
-          </svg>
+        <div key={f.title} className={'funrun-feature' + (f.soon ? ' soon' : '') + (f.isNew ? ' new' : '')}>
+          <span className="funrun-feature-icon">
+            <svg viewBox="0 0 24 24" width={32} height={32} fill="none" stroke="currentColor" strokeWidth={1.75}
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              {f.icon.map(d => <path key={d} d={d} />)}
+            </svg>
+          </span>
           <div>
-            <h3>{f.title}{f.soon && <span className="funrun-soon">Coming soon</span>}</h3>
+            <h3>
+              {f.title}
+              {f.soon && <span className="funrun-soon">Coming soon</span>}
+              {f.isNew && <span className="funrun-new">New</span>}
+            </h3>
             <ul>{f.points.map(p => <li key={p}>{p}</li>)}</ul>
           </div>
         </div>

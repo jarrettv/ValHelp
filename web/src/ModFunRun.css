@@ -39,4 +39,41 @@
   background: rgba(140, 255, 58, 0.12); color: #8cff3a;
   font-size: 11px; font-weight: 700; vertical-align: 2px;
 }
+/* A just-released feature: lime card edge, the icon pulsing with rings that ripple out, and a New badge. */
+.funrun-feature-icon { position: relative; flex: none; display: inline-flex; }
+.funrun-feature.new {
+  border-color: rgba(140, 255, 58, 0.45);
+  background: linear-gradient(135deg, rgba(140, 255, 58, 0.08), rgba(255, 255, 255, 0.02) 60%);
+}
+.funrun-feature.new svg { color: #8cff3a; animation: funrun-glow 2s ease-in-out infinite; }
+.funrun-feature.new .funrun-feature-icon::before,
+.funrun-feature.new .funrun-feature-icon::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 50%;
+  border: 2px solid #8cff3a; opacity: 0;
+  animation: funrun-ripple 2s ease-out infinite;
+}
+.funrun-feature.new .funrun-feature-icon::after { animation-delay: 1s; }
+.funrun-new {
+  margin-left: 8px; padding: 2px 8px; border-radius: 999px;
+  background: #8cff3a; color: #0d1117;
+  font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 2px;
+  box-shadow: 0 0 10px rgba(140, 255, 58, 0.55);
+  animation: funrun-badge 2s ease-in-out infinite;
+}
+@keyframes funrun-glow {
+  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(140, 255, 58, 0)); }
+  50% { transform: scale(1.12); filter: drop-shadow(0 0 6px rgba(140, 255, 58, 0.9)); }
+}
+@keyframes funrun-ripple {
+  0% { transform: scale(0.7); opacity: 0.7; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+@keyframes funrun-badge {
+  0%, 100% { box-shadow: 0 0 6px rgba(140, 255, 58, 0.4); }
+  50% { box-shadow: 0 0 14px rgba(140, 255, 58, 0.85); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .funrun-feature.new svg, .funrun-new,
+  .funrun-feature.new .funrun-feature-icon::before, .funrun-feature.new .funrun-feature-icon::after { animation: none; }
+}
 @media (max-width: 600px) { .funrun-features { grid-template-columns: 1fr; } }
