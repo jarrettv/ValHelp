@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0 (alpha 5)
+
+**Scoring**
+- Deaths and logouts now cost what the world's Death Penalty sets: Hardcore −99 / −99, Hard −30 / −10, Normal −20 / −10, Easy −10 / −5, Very easy −5 / 0, Casual 0 / 0 (death / logout). The Death Penalty's help on the World Modifiers screen shows the points for the chosen setting.
+- The points are settings under `[Death Penalty Scoring]` in `BepInEx/config/funrun.valheim.cfg`. A run keeps the points it started with, and runs from before 0.5.0 keep −10 / −5.
+- With the presets: Hunt 4h, Hunt 5h and Casual Hunt (normal Death Penalty) cost −20 per death and −10 per logout; Rush 4h and Casual Rush now play on an easy Death Penalty (was very easy), so they cost −10 per death and −5 per logout.
+
+**Map Markers**
+- Shorter reach: Audible places now mark themselves within 80 m (was 100 m) and Fast places within 100 m (was 250 m).
+- The radii are settings: `AudibleRadius` and `FastRadius` under `[Map Markers]` in `BepInEx/config/funrun.valheim.cfg` (10 to 1000 m, read when the game starts).
+- **Audible** also marks Greydwarf nests, geysers, drake nests, tar pits, giant skulls and old troll remains.
+- **Fast** also marks frost caves, stone towers, Dvergr towers and excavation sites.
+- A "Map markers" switch sits beside "Visible to other players" on the large map (in runs that use Audible or Fast). Untick it to hide the markers; the choice is kept (`ShowOnMap` in the config).
+
 ## 0.4.1 (alpha 4)
 
 - Special thanks to Goathorse (oathorse), the greatest of all time and the original author of TrophyHuntMod, which inspired FunRun. Now in the README, the mod's description and on valheim.help.
