@@ -20,3 +20,23 @@
 .funrun-changelog strong { color: #e6edf3; }
 .funrun-changelog ul { padding-left: 22px; margin-bottom: 12px; }
 .funrun-changelog li { margin-bottom: 4px; }
+
+/* Feature grid: icon, title, a few short points. "Coming soon" cards are dimmed. */
+.funrun-features { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 14px 0 22px; }
+.funrun-feature {
+  display: flex; gap: 14px; align-items: flex-start;
+  padding: 14px 16px;
+  border: 1px solid #30363d; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.funrun-feature svg { flex: none; color: #ffb347; margin-top: 2px; }
+.funrun-feature h3 { font-size: 16px; color: #e6edf3; margin: 0 0 6px; }
+.funrun-feature ul { margin: 0; padding-left: 16px; color: #a6adb5; font-size: 14px; line-height: 1.45; }
+.funrun-feature.soon { border-style: dashed; background: none; }
+.funrun-feature.soon svg { color: #8b949e; }
+.funrun-soon {
+  margin-left: 8px; padding: 2px 7px; border-radius: 999px;
+  background: rgba(140, 255, 58, 0.12); color: #8cff3a;
+  font-size: 11px; font-weight: 700; vertical-align: 2px;
+}
+@media (max-width: 600px) { .funrun-features { grid-template-columns: 1fr; } }

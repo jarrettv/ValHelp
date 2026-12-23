@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Marked } from 'marked';
 import DOMPurify from 'dompurify';
 import SEO from './components/SEO';
+import FunRunFeatures from './components/FunRunFeatures';
 import './Characters.css';
 import './ModFunRun.css';
 
@@ -75,15 +76,8 @@ export default function ModFunRun() {
         {r && <span className="tracker-meta">{(r.size / 1024).toFixed(0)} KB · released {r.released}</span>}
       </div>
 
-      <h2>What&apos;s in it</h2>
-      <ul className="chars-steps">
-        <li><strong>Trophy Runs:</strong> every unique trophy scores, biome sets earn bonuses, deaths and logouts cost points.</li>
-        <li><strong>Presets:</strong> Hunt 4h, Hunt 5h, Rush 4h, Casual Hunt, Casual Rush or Custom, so runs on the same preset compare fairly.</li>
-        <li><strong>Trophy drops:</strong> Vanilla, Fair, Fixed or 100%. Fair evens out bad luck on rare trophies.</li>
-        <li><strong>Time limits:</strong> 2 to 5 hours, or Unlimited. The clock starts when you leave spawn.</li>
-        <li><strong>A light HUD:</strong> score, timer, the trophies left in your biome, trophy pins on the map, and the full board on H.</li>
-        <li><strong>Coming later:</strong> Boss, Food and Comfort Runs, and events you join with Discord.</li>
-      </ul>
+      <h2>Features</h2>
+      <FunRunFeatures />
 
       <h2>Install with Gale</h2>
       <p>
