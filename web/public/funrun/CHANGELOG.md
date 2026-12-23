@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0 (alpha 7)
+
+**Boat Speed world modifier**
+- A new Trophy Run setting on the World Modifiers screen: Normal, 1.25x, 1.5x or 2x. It's the boats' real top speed, sailing and paddling. The presets all use Normal.
+- The pause menu and the run list show it when it isn't Normal.
+
+**Other changes**
+- Portal markers now work exactly like Dude, Where's My Portal: real portal pins, as if you'd placed them by hand, saved with your map. Pinned when built, renamed with the portal, removed when it's torn down. Pinning both ends when you step through is now off by default, as in DWMP; turn on `PortalPinOnTeleport` in the config to have it.
+- The Fun Games tab no longer looks selected while you're on Start Game: it now sits behind the gold line like the other tabs.
+- The run summary is just the board now. The Timeline screen is gone, since the map replay shows the run better, and J on the summary no longer switches screens.
+- The summary no longer tells you which key opens the map.
+- Fixed the pause menu's world modifiers line, which showed each setting twice ("Normal: Normal") instead of naming the modifier ("Combat: Hard").
+
 ## 0.6.0 (alpha 6)
 
 - A new icon: a runner with a spear over "FUN RUN".
