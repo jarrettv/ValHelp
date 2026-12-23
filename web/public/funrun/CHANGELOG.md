@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 (alpha 6)
+
+- A new icon: a runner with a spear over "FUN RUN".
+
+**Pause menu**
+- Under the menu's buttons: the run's mode and preset, its settings (trophy drops, time limit, Cheat Death, map markers), the world modifiers, and FunRun's version. Runs started before 0.6.0 don't have their world modifiers recorded, so that line is left out for them.
+- **Forfeit**, under Continue: give up the rest of your time and end the run now with the score you have, as time's up would. It isn't a loss; the summary says DONE. On an Unlimited run it calls the run done and stops the clock. It asks first, and turns on god and ghost mode so you're safe wherever the run ended (until you log out).
+
 ## 0.5.1 (alpha 5)
 
 **Map Markers**
