@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 (alpha 5)
+
+**Map Markers**
+- Portals now behave like oathorse's Dude, Where's My Portal (in Audible and Fast): a portal is pinned as soon as you build it, wherever you are; its pin takes the portal's name the moment you set it; tearing the portal down removes its pin; and stepping through updates the pins at both ends. Portals no longer wait to be within range.
+
 ## 0.5.0 (alpha 5)
 
 **Scoring**
