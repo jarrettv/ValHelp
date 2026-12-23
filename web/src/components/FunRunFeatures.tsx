@@ -26,7 +26,7 @@ const FEATURES: Feature[] = [
     title: 'Map Markers',
     icon: ['M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0',
       'M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0'],
-    points: ['Nearby places mark themselves', 'Beehives, shipwrecks, dungeons', 'Icons from valheim.help maps'],
+    points: ['Nearby places mark themselves', 'Beehives, shipwrecks, dungeons', 'Automatic portal marking'],
   },
   {
     title: 'Death Penalty scoring',
@@ -55,10 +55,10 @@ const FEATURES: Feature[] = [
     isNew: true,
   },
   {
-    title: 'Events',
+    title: 'Events and Boss Runs',
     icon: ['M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12',
       'M16 3l0 4', 'M8 3l0 4', 'M4 11l16 0', 'M8 15h2v2h-2l0 -2'],
-    points: ['Race others on the same clock', 'Join with Discord'],
+    points: ['Race others on the same seed', 'Random "god" seeds', 'Join with Discord'],
     soon: true,
   },
 ];
