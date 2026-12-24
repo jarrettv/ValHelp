@@ -17,6 +17,12 @@ const FEATURES: Feature[] = [
     points: ['Every unique trophy scores', 'Finish a biome for a bonus', 'Live score on a light HUD'],
   },
   {
+    title: 'Boss Runs',
+    icon: ['M20 4v5l-9 7l-4 4l-3 -3l4 -4l7 -9z', 'M6.5 11.5l6 6'],
+    points: ['All 8 bosses, any order, against the clock', 'Summon items tracked as you go', 'Classic, Quick, Immortal or Casual'],
+    isNew: true,
+  },
+  {
     title: 'Run presets',
     icon: ['M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M4 6l8 0', 'M16 6l4 0', 'M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
       'M4 12l2 0', 'M10 12l10 0', 'M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M4 18l11 0', 'M19 18l1 0'],
@@ -52,10 +58,9 @@ const FEATURES: Feature[] = [
     icon: ['M2 20a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1',
       'M4 18l-1 -3h18l-1 3', 'M11 12h7l-7 -9v9', 'M8 7l-2 5'],
     points: ['Up to 2x top speed', 'Sailing and paddling', 'Less time at sea, more hunting'],
-    isNew: true,
   },
   {
-    title: 'Events and Boss Runs',
+    title: 'Events',
     icon: ['M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12',
       'M16 3l0 4', 'M8 3l0 4', 'M4 11l16 0', 'M8 15h2v2h-2l0 -2'],
     points: ['Race others on the same seed', 'Random "god" seeds', 'Join with Discord'],
