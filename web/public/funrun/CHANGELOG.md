@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.0 (alpha 8)
+
+**Boss Runs**
+- Boss Runs can be started from Fun Games. Kill all eight bosses, including Kall, in any order. The clock is your score and stops on the last kill.
+- The HUD: the clock at the top, and a row of bosses at the bottom. A boss joins the row the first time you enter its biome, shows a "?" until you find its altar (walk up to it, or a Vegvisir pins it), then the count of what summons it: Fader's fragments then bells, the Queen's fragments then the Sealbreaker, Kall's Jotun invasions then Malicious Blood. A lime ring when it's ready, gold with its time when it's dead.
+- Each kill shows the boss and its time under the clock.
+- J cycles the row: Full, Compact (Moder, Fader and Kall, then whatever's left once Kall is dead), Hidden, then the same at the bottom right.
+- Hold H for the board: every boss, its summon steps and its state or kill time. When the run ends it opens as the summary, with the splits in kill order and as a bar along the bottom.
+- The run list shows how many bosses are down.
+- Boss Run presets on the World Modifiers screen: Classic (the game's normal world), Quick (double resources, easy death penalty, no raids, Fast markers, 1.5x boats, Cheat Death, Close Invasions), Immortal (Classic rules, but your first death ends the run and stops the clock), Casual (easy combat, double resources, casual death penalty, no raids, Audible markers, 2x boats, Cheat Death, Close Invasions) and Custom.
+- Close Invasions, a Boss Run checkbox: Jotun invasions land within 700 m of somewhere you've explored, and can land as close as 300 m to the world's centre (the game picks 1 to 8 km out). If no spot fits, the game places it as usual.
+- Boss Runs set Map Markers, Boat Speed and On Death (Respawn, Cheat Death or Immortal). There's no trophy drop rate or time limit: the clock counts up and stops on the last boss.
+
 ## 0.7.0 (alpha 7)
 
 **Boat Speed world modifier**
