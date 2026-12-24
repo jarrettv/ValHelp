@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1 (alpha 8)
+
+- The Thunderstore description now covers Boss Runs, speed runs, faster boats and the map features.
+
 ## 0.8.0 (alpha 8)
 
 **Boss Runs**
