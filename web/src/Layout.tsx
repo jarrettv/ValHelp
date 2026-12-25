@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import User from './components/User'
 import SpoilerMenu from './components/SpoilerMenu'
+import FunRunIcon from './components/FunRunIcon'
 import { useAuth } from './contexts/AuthContext'
 import { syncSpoilerWithServer, clearSpoilerSync } from './guides/vh/spoiler'
 
@@ -84,6 +85,11 @@ export default function Layout() {
         <NavLink to="/" className="brand">
           <img src="/valheim-logo.webp" alt="Valheim Help" />
         </NavLink>
+        {/* The FunRun mod, always in the bar: outside <nav>, so the hamburger never hides it. */}
+        <NavLink to="/mods/funrun" className={({ isActive }) => `nav-funrun ${isActive ? 'active' : ''}`} title="FunRun mod">
+          <FunRunIcon />
+          <span>FunRun</span>
+        </NavLink>
         <button
           className="nav-hamburger"
           aria-label="Toggle menu"
@@ -101,6 +107,7 @@ export default function Layout() {
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                title={item.label}
               >
                 <IconComp />
                 <span>{item.label}</span>

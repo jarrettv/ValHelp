@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Marked } from 'marked';
 import DOMPurify from 'dompurify';
@@ -9,9 +9,11 @@ import './ModFunRun.css';
 
 // /mods/funrun: the FunRun Valheim mod. Each FunRun release (tools/release.ps1 in the FunRun repo) drops three
 // files in public/funrun: the package zip, funrun.json describing it, and CHANGELOG.md. This page only reads them,
-// so a release never needs a code change here.
+// so a release never needs a code change here. The streamer kit in public/funrun/kit is drawn by the FunRun repo's
+// tools/make_streamer_kit.py and tools/make_title_logos.py.
 
 const BASE = '/funrun';
+const KIT = `${BASE}/kit`;
 
 interface Release {
   version: string;
@@ -19,6 +21,47 @@ interface Release {
   sha256: string;
   size: number;
   released: string;
+}
+
+// The page's sections, in order: the jump menu lists them and marks the one in view.
+const SECTIONS = [
+  { id: 'features', label: 'Features' },
+  { id: 'install', label: 'Install' },
+  { id: 'streamers', label: 'Streamer kit' },
+  { id: 'changelog', label: 'Changelog' },
+];
+
+// The streamer kit: free to use in streams, thumbnails and videos. `dark` previews on the tile colour, `light` on a
+// pale background for the black runner.
+const KIT_ITEMS: { file: string; name: string; size: string; bg?: 'dark' | 'light' | 'photo'; wide?: boolean }[] = [
+  { file: 'trophy-hunt-logo.png', name: 'Trophy Hunt logo', size: '883×595' },
+  { file: 'trophy-rush-logo.png', name: 'Trophy Rush logo', size: '883×598' },
+  { file: 'fun-run-logo.png', name: 'Fun Run logo', size: '918×732' },
+  { file: 'funrun-icon-1024.png', name: 'FunRun icon', size: '1024×1024' },
+  { file: 'funrun-runner-lime.png', name: 'Runner, lime', size: '1024×1024 · SVG too' },
+  { file: 'funrun-runner-white.png', name: 'Runner, white', size: '1024×1024' },
+  { file: 'funrun-runner-black.png', name: 'Runner, black', size: '1024×1024', bg: 'light' },
+  { file: 'funrun-wordmark.png', name: 'FUN RUN wordmark', size: '1600×360' },
+  { file: 'funrun-twitch-panel-320x100.png', name: 'Twitch panel', size: '320×100' },
+  { file: 'funrun-banner-1920x480.png', name: 'Banner', size: '1920×480', wide: true },
+  { file: 'fun-run-thumbnail-1920x1080.jpg', name: 'Fun Run thumbnail', size: '1920×1080', bg: 'photo', wide: true },
+];
+
+/** The id of the section nearest the top of the page's scroller, for the jump menu. */
+function useSectionInView(ids: string[]) {
+  const [current, setCurrent] = useState(ids[0]);
+  useEffect(() => {
+    const root = document.querySelector('article');
+    const seen = new Map<string, boolean>();
+    const io = new IntersectionObserver(entries => {
+      for (const e of entries) seen.set(e.target.id, e.isIntersecting);
+      const first = ids.find(id => seen.get(id));
+      if (first) setCurrent(first);
+    }, { root, rootMargin: '-70px 0px -55% 0px' });
+    ids.forEach(id => { const el = document.getElementById(id); if (el) io.observe(el); });
+    return () => io.disconnect();
+  }, [ids]);
+  return current;
 }
 
 export default function ModFunRun() {
@@ -38,12 +81,17 @@ export default function ModFunRun() {
     },
     staleTime: 5 * 60_000,
   });
+  // The newest version shows; older ones fold into "Older versions".
   const changes = useMemo(() => {
     if (!changelog.data) return null;
-    // The file's own "# Changelog" title is the section heading here.
     const md = changelog.data.replace(/^# .*\r?\n/, '');
-    return DOMPurify.sanitize(new Marked().parse(md, { gfm: true }) as string);
+    const parts = md.split(/^(?=## )/m).filter(p => p.trim());
+    const html = (s: string) => DOMPurify.sanitize(new Marked().parse(s, { gfm: true }) as string);
+    return { latest: html(parts[0] ?? ''), older: parts.length > 1 ? html(parts.slice(1).join('')) : null };
   }, [changelog.data]);
+
+  const ids = useMemo(() => SECTIONS.map(s => s.id), []);
+  const inView = useSectionInView(ids);
 
   const r = release.data;
   const zip = r ? `${BASE}/${r.file}` : null;
@@ -52,78 +100,111 @@ export default function ModFunRun() {
     <div className="chars-page tracker-page funrun-page">
       <SEO
         title="FunRun mod"
-        description="FunRun: Fun Games for Valheim. Trophy Runs with live scoring, Hunt and Rush presets, fair trophy drops and countdown timers."
+        description="FunRun for Valheim: speedrun Boss Runs and Trophy Runs against the clock, with a live HUD, faster boats, better map markers and map replay."
         path="/mods/funrun"
       />
       <div className="funrun-hero">
         <img src={`${BASE}/icon.png`} alt="" width={96} height={96} />
         <div>
           <h1>FunRun</h1>
-          <p>
-            Fun Games for Valheim. Start a fresh world and character, race the clock, and score the run. FunRun adds
-            a <strong>Fun Games</strong> tab beside Start Game and Join Game.
-          </p>
+          <ul className="funrun-tagline">
+            <li>Speedrun Valheim: fresh world, fresh character, the clock is on</li>
+            <li>Boss Runs and Trophy Runs from a new <strong>Fun Games</strong> tab</li>
+          </ul>
         </div>
       </div>
-      <p className="funrun-alpha">
-        <strong>Alpha.</strong> Early test builds: expect rough edges, and tell us what you find.
-      </p>
 
       <div className="tracker-get">
         {zip
           ? <a className="funrun-download" href={zip} download>Download FunRun {r!.version}</a>
           : <span className="tracker-meta">{release.isLoading ? 'Loading…' : 'No download yet.'}</span>}
-        {r && <span className="tracker-meta">{(r.size / 1024).toFixed(0)} KB · released {r.released}</span>}
+        {r && <span className="tracker-meta">{(r.size / 1024).toFixed(0)} KB · {r.released} · <strong className="funrun-alpha">Alpha</strong>: tell us what breaks</span>}
       </div>
 
-      <h2>Features</h2>
-      <FunRunFeatures />
+      <nav className="funrun-jump" aria-label="On this page">
+        {SECTIONS.map(s => (
+          <a key={s.id} href={`#${s.id}`} className={inView === s.id ? 'active' : ''}>{s.label}</a>
+        ))}
+      </nav>
 
-      <h2>Install with Gale</h2>
-      <p>
-        <a href="https://github.com/Kesomannen/gale" target="_blank" rel="noreferrer">Gale</a> is a free mod manager.
-        It keeps modded Valheim apart from your normal game.
-      </p>
-      <ol className="chars-steps">
-        <li>Install Gale and pick <strong>Valheim</strong>.</li>
-        <li>Make a new profile, for example <em>FunRun</em>.</li>
-        <li>On the <strong>Browse</strong> tab, find and install <strong>BepInExPack_Valheim</strong> by denikson.</li>
-        <li>{zip ? <a href={zip} download>Download the FunRun zip</a> : 'Download the FunRun zip'}. Don&apos;t unzip it.</li>
-        <li>In Gale, open the <strong>Import</strong> menu, choose <strong>Local mod</strong>, and pick the zip.</li>
-        <li>Press <strong>Launch game</strong>. The main menu says <em>NOW WITH MORE FUN</em> when it&apos;s working.</li>
-      </ol>
-      <p className="tracker-meta">
-        For a new version, download the new zip and import it the same way. It replaces the old one.
-      </p>
+      <section id="features">
+        <h2>Features</h2>
+        <FunRunFeatures />
+      </section>
 
-      <details className="tracker-direct">
-        <summary>Install by hand</summary>
+      <section id="install">
+        <h2>Install with Gale</h2>
+        <p className="tracker-meta">
+          <a href="https://github.com/Kesomannen/gale" target="_blank" rel="noreferrer">Gale</a> is a free mod manager that keeps modded Valheim apart from your normal game.
+        </p>
         <ol className="chars-steps">
-          <li>
-            Install <a href="https://thunderstore.io/c/valheim/p/denikson/BepInExPack_Valheim/" target="_blank" rel="noreferrer">BepInExPack Valheim</a> into
-            your Valheim folder.
-          </li>
-          <li>Unzip FunRun and copy <code>plugins/FunRun.dll</code> into <code>Valheim/BepInEx/plugins</code>.</li>
+          <li>In Gale, pick <strong>Valheim</strong> and make a profile, e.g. <em>FunRun</em>.</li>
+          <li><strong>Browse</strong>: install <strong>BepInExPack_Valheim</strong> by denikson.</li>
+          <li>{zip ? <a href={zip} download>Download the FunRun zip</a> : 'Download the FunRun zip'} (don&apos;t unzip it).</li>
+          <li><strong>Import</strong> › <strong>Local mod</strong> › pick the zip.</li>
+          <li><strong>Launch game</strong>: the menu says <em>NOW WITH MORE FUN</em>.</li>
         </ol>
-      </details>
+        <p className="tracker-meta">New version? Import the new zip the same way; it replaces the old one.</p>
 
-      {r && (
-        <>
-          <h3>Check the file</h3>
-          <code className="tracker-hash">SHA-256 {r.sha256}</code>
-        </>
-      )}
+        <details className="tracker-direct">
+          <summary>Install by hand</summary>
+          <ol className="chars-steps">
+            <li>
+              Install <a href="https://thunderstore.io/c/valheim/p/denikson/BepInExPack_Valheim/" target="_blank" rel="noreferrer">BepInExPack Valheim</a> into
+              your Valheim folder.
+            </li>
+            <li>Copy <code>plugins/FunRun.dll</code> from the zip into <code>Valheim/BepInEx/plugins</code>.</li>
+          </ol>
+        </details>
+        {r && (
+          <details className="tracker-direct">
+            <summary>Check the file</summary>
+            <code className="tracker-hash">SHA-256 {r.sha256}</code>
+          </details>
+        )}
+      </section>
 
-      <h2>Special thanks</h2>
-      <p>
-        To <strong>Goathorse</strong> (<a href="https://thunderstore.io/c/valheim/p/oathorse/TrophyHuntMod/" target="_blank" rel="noreferrer">oathorse</a>),
+      <section id="streamers">
+        <h2>Streamer kit</h2>
+        <ul className="funrun-kit-notes">
+          <li>Free to use in streams, overlays, thumbnails and videos</li>
+          <li>Transparent PNGs unless noted; click to download</li>
+        </ul>
+        <div className="funrun-kit">
+          {KIT_ITEMS.map(k => (
+            <a key={k.file} className={'funrun-kit-item' + (k.wide ? ' wide' : '')} href={`${KIT}/${k.file}`} download>
+              <span className={`funrun-kit-preview ${k.bg ?? 'dark'}`}>
+                <img src={`${KIT}/${k.file}`} alt={k.name} loading="lazy" />
+              </span>
+              <span className="funrun-kit-name">{k.name}</span>
+              <span className="funrun-kit-size">{k.size}</span>
+            </a>
+          ))}
+        </div>
+        <p className="tracker-meta">
+          Runner as SVG: <a href={`${KIT}/funrun-runner-lime.svg`} download>funrun-runner-lime.svg</a>
+        </p>
+      </section>
+
+      <p className="funrun-thanks">
+        Special thanks to <strong>Goathorse</strong> (<a href="https://thunderstore.io/c/valheim/p/oathorse/TrophyHuntMod/" target="_blank" rel="noreferrer">oathorse</a>),
         the greatest of all time, and the original author of TrophyHuntMod, which inspired FunRun.
       </p>
 
-      <h2>Changelog</h2>
-      {changes
-        ? <div className="funrun-changelog" dangerouslySetInnerHTML={{ __html: changes }} />
-        : <p className="tracker-meta">{changelog.isLoading ? 'Loading…' : 'No changelog yet.'}</p>}
+      <section id="changelog">
+        <h2>Changelog</h2>
+        {changes
+          ? <>
+              <div className="funrun-changelog" dangerouslySetInnerHTML={{ __html: changes.latest }} />
+              {changes.older && (
+                <details className="tracker-direct funrun-older">
+                  <summary>Older versions</summary>
+                  <div className="funrun-changelog" dangerouslySetInnerHTML={{ __html: changes.older }} />
+                </details>
+              )}
+            </>
+          : <p className="tracker-meta">{changelog.isLoading ? 'Loading…' : 'No changelog yet.'}</p>}
+      </section>
     </div>
   );
 }
