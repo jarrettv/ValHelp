@@ -20,7 +20,6 @@ const FEATURES: Feature[] = [
     title: 'Boss Runs',
     icon: ['M20 4v5l-9 7l-4 4l-3 -3l4 -4l7 -9z', 'M6.5 11.5l6 6'],
     points: ['All 8 bosses, any order, against the clock', 'Summon items tracked as you go', 'Classic, Quick, Immortal or Casual'],
-    isNew: true,
   },
   {
     title: 'Run presets',
@@ -58,6 +57,13 @@ const FEATURES: Feature[] = [
     icon: ['M2 20a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1',
       'M4 18l-1 -3h18l-1 3', 'M11 12h7l-7 -9v9', 'M8 7l-2 5'],
     points: ['Up to 2x top speed', 'Sailing and paddling', 'Less time at sea, more hunting'],
+  },
+  {
+    title: 'Faster processing',
+    icon: ['M6.5 7h11', 'M6.5 17h11', 'M6 20v-2a6 6 0 1 1 12 0v2a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1z',
+      'M6 4v2a6 6 0 1 0 12 0v-2a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1z'],
+    points: ['Up to 10x faster', 'Smelters, kilns, fermenters, sap', 'Crops and trees grow faster too'],
+    isNew: true,
   },
   {
     title: 'Events',

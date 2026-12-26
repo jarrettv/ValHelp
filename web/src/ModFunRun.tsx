@@ -100,7 +100,7 @@ export default function ModFunRun() {
     <div className="chars-page tracker-page funrun-page">
       <SEO
         title="FunRun mod"
-        description="FunRun for Valheim: speedrun Boss Runs and Trophy Runs against the clock, with a live HUD, faster boats, better map markers and map replay."
+        description="FunRun for Valheim: speedrun Boss Runs and Trophy Runs against the clock, with a live HUD, faster boats and processing, better map markers and map replay."
         path="/mods/funrun"
       />
       <div className="funrun-hero">

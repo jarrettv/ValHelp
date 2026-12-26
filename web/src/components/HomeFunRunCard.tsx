@@ -16,11 +16,11 @@ export default function HomeFunRunCard() {
     <Link to="/mods/funrun" className="home-funrun">
       <img src="/funrun/icon.png" alt="" width={72} height={72} />
       <div className="home-funrun-text">
-        <h2>FunRun mod <span className="home-funrun-new">New: Boss Runs</span></h2>
+        <h2>FunRun mod <span className="home-funrun-new">New: Faster processing</span></h2>
         <ul>
           <li>Speedrun Valheim against the clock</li>
           <li>Boss Runs and Trophy Runs, live HUD</li>
-          <li>Faster boats, better map markers, map replay</li>
+          <li>Faster boats and processing, map markers, map replay</li>
         </ul>
       </div>
       <span className="home-funrun-go">
