@@ -222,6 +222,103 @@ public static partial class Exports
         return sb.ToString();
     }
 
+    // ── Seed finder: similar world centers (CenterScan) ──────────────────────
+    // CenterStart with the reference, then CenterFind over the prefix's seeds and CenterCompare on the best.
+
+    static Vh.World.Locations.CenterScan? s_center;
+
+    /// <summary>Compare with the terrain within <paramref name="radius"/> m of the pin in the reference seed's world.</summary>
+    [JSExport]
+    public static void CenterStart(string seedName, double pinX, double pinZ, double radius) =>
+        s_center = new Vh.World.Locations.CenterScan(StableHash.GetStableHashCode(seedName), 2, (float)pinX, (float)pinZ, (float)radius);
+
+    /// <summary>CenterScan.Scan over seeds start..start+count of the prefix: how many are centered within
+    /// maxDistance of the pin on the master map, then each that scores minScore: "near;n,hash,score;...".</summary>
+    [JSExport]
+    public static string CenterFind(string prefix, double start, double count, int maxDistance, double minScore)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var hits = new List<Vh.World.Locations.CenterScan.Hit>();
+        int near = s_center!.Scan(prefix, (long)start, (long)count, maxDistance, (float)minScore, hits);
+        var sb = new System.Text.StringBuilder().Append(near.ToString(inv));
+        foreach (var h in hits)
+            sb.Append(';').Append(h.N.ToString("0", inv)).Append(',').Append(h.Hash.ToString(inv)).Append(',').Append(h.Score.ToString("0.#####", inv));
+        return sb.ToString();
+    }
+
+    /// <summary>A seed's similarity (0-1) with its rivers, and its center's distance (m) from the pin on the master map.</summary>
+    [JSExport]
+    [return: JSMarshalAs<JSType.Array<JSType.Number>>]
+    public static double[] CenterCompare(string seedName)
+    {
+        int seed = StableHash.GetStableHashCode(seedName);
+        return new double[] { s_center!.FineScore(seed), s_center.Distance(seed) };
+    }
+
+    /// <summary>Where a seed's world center sits on the master map: [x, z].</summary>
+    [JSExport]
+    [return: JSMarshalAs<JSType.Array<JSType.Number>>]
+    public static double[] CenterPosition(string seedName)
+    {
+        var (x, z, _) = Vh.World.Locations.CenterScan.Offsets(StableHash.GetStableHashCode(seedName));
+        return new double[] { x, z };
+    }
+
+    /// <summary>A picture of part of a seed's world (CenterImage.Render): RGBA, north at the top.</summary>
+    [JSExport]
+    [return: JSMarshalAs<JSType.MemoryView>]
+    public static ArraySegment<byte> CenterPicture(string seedName, double x, double z, double halfWidth, int size) =>
+        Vh.Rendering.CenterImage.Render(Generator(StableHash.GetStableHashCode(seedName), 2), (float)x, (float)z, (float)halfWidth, size);
+
+    // ── Seed finder: best boss routes (RouteScan, RouteAtlas) ────────────────
+
+    static Vh.World.Locations.RouteScan? s_route;
+    static Vh.World.Locations.RouteScan Route => s_route ??= new(2);
+    static bool[]? s_spots;
+
+    /// <summary>The score's parts and phases, for the page to check against its own: "key:max,...;phase,...".</summary>
+    [JSExport]
+    public static string RouteParts() =>
+        string.Join(',', Vh.World.Locations.RouteScan.Parts.Select(p => $"{p.Key}:{p.Max.ToString(System.Globalization.CultureInfo.InvariantCulture)}")) +
+        ";" + string.Join(',', Vh.World.Locations.RouteScan.Phases);
+
+    /// <summary>
+    /// Of the prefix's seeds start..start+count, take those centered on the best terrain of the atlas, pick
+    /// the one whose own terrain is best and score it, giving up under atLeast. Returns RouteJson with its
+    /// number n and how many were on good terrain, or "" if none were.
+    /// </summary>
+    [JSExport]
+    public static string RouteHunt(string prefix, double start, double count, double atLeast)
+    {
+        s_spots ??= Vh.World.Locations.RouteAtlas.Best(Vh.World.Locations.RouteAtlas.Load(), 0.005);
+        var hits = new List<Vh.World.Locations.CenterScan.Hit>();
+        Vh.World.Locations.RouteAtlas.Scan(prefix, (long)start, (long)count, s_spots, int.MaxValue, hits);
+        if (hits.Count == 0) return "";
+        int best = 0;
+        float bestScore = float.MinValue;
+        for (int i = 0; i < hits.Count; i++)
+        {
+            float score = Route.TerrainScore(hits[i].Hash, 16);
+            if (score > bestScore) { bestScore = score; best = i; }
+        }
+        return RouteJson((long)hits[best].N, hits.Count, hits[best].Hash, (float)atLeast);
+    }
+
+    /// <summary>One seed's full score.</summary>
+    [JSExport]
+    public static string RouteScore(string seedName) => RouteJson(0, 1, StableHash.GetStableHashCode(seedName), -1f);
+
+    static string RouteJson(long n, int near, int seed, float atLeast)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var r = Route.Score(seed, atLeast);
+        string List(float[] v, string format) =>
+            "[" + string.Join(',', v.Select(x => float.IsNaN(x) ? "null" : x.ToString(format, inv))) + "]";
+        return $"{{\"n\":{n.ToString(inv)},\"near\":{near.ToString(inv)},\"phase\":{r.Phase.ToString(inv)},\"score\":{r.Score.ToString("0.##", inv)}," +
+            $"\"points\":{List(r.Points, "0.##")},\"route\":{List(r.Route, "0")},\"sites\":{List(r.Sites, "0")}," +
+            $"\"cores\":{r.BlackCores.ToString(inv)},\"fragments\":{r.Fragments.ToString(inv)}}}";
+    }
+
     // Building a generator (lakes, rivers, streams) is the slow part: keep the last one.
     static (int Seed, int Version, WorldGenerator Wg)? s_last;
     static WorldGenerator Generator(int seed, int version)

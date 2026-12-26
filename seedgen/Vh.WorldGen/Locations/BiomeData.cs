@@ -11,7 +11,7 @@ namespace Vh.World.Locations;
 /// Grid indexing as the game's [x, y]: x east (column), y north (row), stored
 /// flat at y * Size + x, the same layout as <see cref="WorldGrid"/>.
 /// </summary>
-public sealed class BiomeData
+public sealed class BiomeData : IPlacementPoints
 {
     public const int Size = 2048;
 

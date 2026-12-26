@@ -43,6 +43,23 @@ if (args.Length > 0 && args[0] == "map-bvec")
     Console.WriteLine($"generator {tGen} ms, textures {tTex - tGen} ms, bvec {sw.ElapsedMilliseconds - tTex} ms");
     return 0;
 }
+// Dev: `route-atlas <file>` rebuilds seedgen/Vh.WorldGen/Data/route-atlas.bin, the seed finder's map of
+// good terrain for boss routes (RouteAtlas): after changing RouteScan's score. About a minute.
+if (args.Length > 1 && args[0] == "route-atlas")
+{
+    int side = Vh.World.Locations.RouteScan.AtlasSide, at = -1;
+    var scores = new float[side * side];
+    var threads = Enumerable.Range(0, Math.Max(1, Environment.ProcessorCount - 2)).Select(_ => new Thread(() =>
+    {
+        var scan = new Vh.World.Locations.RouteScan(2);
+        int i;
+        while ((i = Interlocked.Increment(ref at)) < scores.Length) scores[i] = scan.AtlasScore(i % side, i / side, draws: 3, rolls: 10);
+    })).ToList();
+    threads.ForEach(t => t.Start());
+    threads.ForEach(t => t.Join());
+    File.WriteAllBytes(args[1], Vh.World.Locations.RouteAtlas.Pack(scores));
+    return 0;
+}
 // Dev: `prefab-types` prints every POI prefab with its type and name (scripts/export_poi_catalog.py).
 if (args.Length > 0 && args[0] == "prefab-types")
 {

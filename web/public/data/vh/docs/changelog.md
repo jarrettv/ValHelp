@@ -2,6 +2,14 @@
 
 Tracks notable changes to ValHelp data, docs, and detail screens.
 
+## 2026-12-26
+
+* **Find seeds with a similar world center.** In the [seed finder](/seeds), turn on **Similar world center** and enter a seed whose start you like. The finder looks for other seeds with nearly the same land around spawn: the same coasts and mountains, and Black Forest in much the same places. This works because every Valheim seed is a window on one shared master map, so the finder can go through hundreds of millions of seeds a second and check the best ones closely, rivers included.
+* **Pin any spot as the new center.** Drag the pin on the reference map to look for seeds that start there instead. You choose how much land around it to compare.
+* **Compare before you pick.** Candidates are ranked by how similar they are, and the one you select is drawn next to the reference. Use it on its own, or with the boss and trader filters to find a familiar start with a better boss layout.
+* **Find the best boss routes.** Turn on **Best boss routes** in the [seed finder](/seeds) to score seeds from 0 to 100 for playing the bosses in order on one trip south. Short legs between bosses score, more so over connected land. So does having what each boss needs close by: Haldor by the Elder, the Bog Witch, sunken crypts and surtlings by Bonemass, dragon eggs by Moder, Fuling villages by Yagluth, Infested Mines rich in black cores and Sealbreaker fragments by the Queen, fortresses by Fader, and Kall and Morkhallas within reach. The finder starts from the best land on the shared master map and drops a seed as soon as your minimum score is out of its reach.
+* **Score a seed you know.** Type any seed to see its best route on the map and what each part of the score earned. In the boss route results, the same world can show up more than once under different seed names: if the score and route length are the same, so is the world.
+
 ## 2026-12-19
 
 * **Maps match Valheim 1.0.32.** The patch changed how big a patch of land must be to become Dark Meadows, a ruin-filled Black Forest or a Goblin Plains, so a few biome variants, and some Fuling huts, tar pits and tower ruins, were off on the [world map](/worlds). Worlds generated from now on have them right.

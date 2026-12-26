@@ -78,6 +78,16 @@ public static class PerlinNoise
         254,138,236,205,93,222,114,67,29,24,72,243,141,128,195,78,66,215,61,156,180
     };
 
+    /// <summary>The gradient cases (0-15) at a lattice cell's four corners, for <c>BiomeGrid</c>'s row-at-a-time version.</summary>
+    internal static void Corners(int X, int Y, out int aa, out int ba, out int ab, out int bb)
+    {
+        int A = p[X] + Y, B = p[X + 1] + Y;
+        aa = p[p[A]] & 15;
+        ba = p[p[B]] & 15;
+        ab = p[p[A + 1]] & 15;
+        bb = p[p[B + 1]] & 15;
+    }
+
     private static float Fade(float t)
     {
         return t * t * t * (t * (t * 6f - 15f) + 10f);

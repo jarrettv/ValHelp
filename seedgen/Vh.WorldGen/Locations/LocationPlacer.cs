@@ -8,6 +8,16 @@ public readonly record struct PlacedLocation(LocationRule Rule, float X, float Y
     public (short X, short Y) Zone => LocationPlacer.ZoneOf(X, Z);
 }
 
+/// <summary>What placement asks of the biome data: random grid points of a biome (drawn from
+/// UnityRandom) and the sector at a position. <see cref="BiomeData"/> has it all; the route
+/// scan (<see cref="RouteScan"/>) makes just the biomes it needs.</summary>
+public interface IPlacementPoints
+{
+    (short X, short Y) RandomPointByBiomes(Biome biome);
+    (short X, short Y) RandomPointByBiomesAboveSeaLevel(Biome biome);
+    BiomeData.Sector? SectorAt(float wx, float wz);
+}
+
 /// <summary>
 /// The game's location placement (ZoneSystem.GenerateLocations), for a fresh
 /// world: every location type in turn tries random zones, picked through the
@@ -27,7 +37,7 @@ public readonly record struct PlacedLocation(LocationRule Rule, float X, float Y
 public sealed class LocationPlacer
 {
     readonly WorldGenerator _wg;
-    readonly BiomeData _biomes;
+    readonly IPlacementPoints _biomes;
     readonly int _seed;
     readonly List<LocationRule> _ordered;
     readonly Dictionary<(short, short), PlacedLocation> _byZone = new();
@@ -41,7 +51,7 @@ public sealed class LocationPlacer
     (uint, uint, uint, uint)? _rng;
     int _typesDone;
 
-    public LocationPlacer(WorldGenerator wg, BiomeData biomes, IEnumerable<LocationRule> rules)
+    public LocationPlacer(WorldGenerator wg, IPlacementPoints biomes, IEnumerable<LocationRule> rules)
     {
         _wg = wg;
         _biomes = biomes;

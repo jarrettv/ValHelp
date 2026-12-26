@@ -5,7 +5,7 @@
 // the queue stays short. A seed with at least one altar of every boss inside the
 // corridor is a candidate.
 
-import { BOSSES, inCorridor, seedName, seedSpace, type Altar, type Corridor, type SeedFinderMessage, type SeedFinderRequest } from './seedFinder';
+import { BOSSES, inCorridor, seedName, seedSpace, type Altar, type CenterMatch, type Corridor, type RouteResult, type SeedFinderMessage, type SeedFinderRequest } from './seedFinder';
 
 export interface ScanSettings {
   prefix: string;
@@ -20,7 +20,13 @@ export interface QueuedSeed { name: string; chance: number }
 /** Where a prefix's scan stands, to pick it up again later. */
 export interface ScanProgress { next: number; queue: QueuedSeed[] }
 
-export interface Candidate { name: string; altars: Altar[]; chance: number; corridor: Corridor; found: number }
+export interface Candidate {
+  name: string; altars: Altar[]; chance: number; corridor: Corridor; found: number;
+  /** Set by a similar-center search (centerScanner.ts). `altars` is empty if it ran without the boss filter. */
+  center?: CenterMatch;
+  /** Set by a boss route search (routeScanner.ts), which leaves `altars` empty. */
+  route?: RouteResult;
+}
 
 export interface ScanStats {
   screened: number;
@@ -182,7 +188,7 @@ export class SeedScanner {
           this.events.push({ t: now, exact: false });
         }
       }
-    } else {
+    } else if (m.type === 'exact') {
       this.counts.exactDone++;
       this.counts.exactMs += m.ms;
       this.events.push({ t: now, exact: true });

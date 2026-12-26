@@ -2,9 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from './contexts/AuthContext';
 import {
   BOSSES, CORRIDOR_EDGE_DISTANCE, TRADERS, bossOffsets, corridorHalfWidth, inCorridor, polarWobble, seedName, seedSpace,
-  traderPairs, type Altar, type Corridor,
+  ROUTE_PARTS, ROUTE_PHASES, centerKey, percent, routeLength, traderPairs, type Altar, type CenterSpec, type Corridor,
 } from './worldgen/seedFinder';
 import { SeedScanner, type Candidate, type ScanProgress, type ScanStats } from './worldgen/seedScanner';
+import {
+  CenterScanner, KEEP, KEEP_BOSSES, centerSpace, newCenterProgress, newCenterStats, type CenterProgress, type CenterRates, type CenterStats,
+} from './worldgen/centerScanner';
+import { closePictures } from './worldgen/worldPictures';
+import {
+  RouteScanner, newRouteProgress, newRouteStats, routeCandidate, type RouteProgress, type RouteRates, type RouteStats,
+} from './worldgen/routeScanner';
+import CenterPanel from './SeedFinderCenter';
+import RoutePanel from './SeedFinderRoute';
 import './SeedFinder.css';
 
 // Seed finder (/seeds, anyone): scans a prefix's seeds (fun0000000 … funZZZZZZZ) in Web
@@ -15,6 +24,13 @@ import './SeedFinder.css';
 //   Pass 2, traders: of those, Haldor near an Elder altar and the Bog Witch near
 //   a Bonemass altar (inside the corridor). The exact placement gives their camps
 //   too, so this pass is a filter on the candidates, changed live.
+//   Similar world center: seeds whose terrain around spawn is like a reference
+//   seed's around a pin. Its own search (centerScanner.ts), since it can go through
+//   a prefix's seeds in bulk; with the boss filter on too, its best seeds then get
+//   the exact boss placement.
+//   Best boss routes: scores seeds 0-100 for playing the bosses in order on one trip
+//   south (seedgen's RouteScan), giving up on a seed as soon as the minimum is out of
+//   reach. Its own search too (routeScanner.ts), without the other two filters.
 // Each prefix is a session (its settings, progress, running totals and candidates),
 // kept in this browser so prefixes can be switched between and resumed. Hearted
 // candidates are kept by Clear and listed across sessions.
@@ -33,6 +49,15 @@ interface Settings {
   screenOut: number;
   /** Pass 2: how close (m) each trader's camp must be to its boss's altar. */
   traderRange: number;
+  /** Require every boss in the corridor. Always on without `similar`. */
+  bosses: boolean;
+  /** Look for world centers like `center`. */
+  similar: boolean;
+  center: CenterSpec;
+  /** Look for the best boss routes instead; `bosses` and `similar` don't count meanwhile. */
+  route: boolean;
+  /** The route score (0-100) a seed needs. */
+  minScore: number;
 }
 
 /** A session's counts over every run. */
@@ -46,6 +71,12 @@ interface Totals {
   elapsedMs: number;
 }
 
+/** A session's similar-center search. It starts over when what it looks for changes (`key`). */
+interface CenterRun { key: string; progress: CenterProgress; stats: CenterStats }
+
+/** A session's boss route search. */
+interface RouteRun { progress: RouteProgress; stats: RouteStats }
+
 type SavedCandidate = Candidate & { /** When it was hearted. */ hearted?: number };
 
 interface Session extends Settings {
@@ -53,6 +84,8 @@ interface Session extends Settings {
   progress: ScanProgress;
   totals: Totals;
   candidates: SavedCandidate[];
+  centerRun?: CenterRun;
+  routeRun?: RouteRun;
   created: number;
   updated: number;
 }
@@ -71,10 +104,25 @@ interface Saved {
 
 const defaultWorkers = () => Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
 const DEFAULT_CORRIDOR: Corridor = { center: 1000, edge: 3000, polar: 2000 };
-const DEFAULT_SETTINGS: Settings = { corridor: DEFAULT_CORRIDOR, screenOut: 30, traderRange: 1500 };
+const DEFAULT_CENTER: CenterSpec = { seed: '', x: 0, z: 0, radius: 1500, distance: 50 };
+const DEFAULT_SETTINGS: Settings = {
+  corridor: DEFAULT_CORRIDOR, screenOut: 30, traderRange: 1500, bosses: true, similar: false, center: DEFAULT_CENTER,
+  route: false, minScore: 60,
+};
 const noTotals = (): Totals => ({ screened: 0, screenRejected: 0, exactDone: 0, exactRejected: 0, missing: BOSSES.map(() => 0), elapsedMs: 0 });
 
-const settingsOf = (s: Settings): Settings => ({ corridor: s.corridor, screenOut: s.screenOut, traderRange: s.traderRange });
+const settingsOf = (s: Settings): Settings => ({
+  corridor: s.corridor, screenOut: s.screenOut, traderRange: s.traderRange, bosses: s.bosses, similar: s.similar, center: s.center,
+  route: s.route, minScore: s.minScore,
+});
+
+/** The settings with the filters a route search doesn't use turned off. */
+const inEffect = <T extends Settings>(s: T): T => (s.route ? { ...s, bosses: false, similar: false } : s);
+
+/** What a similar-center search looks for: a search under one key can't go on under another. */
+const runKey = (s: Settings) => JSON.stringify([centerKey(s.center), s.center.distance, s.bosses]);
+const newCenterRun = (s: Settings): CenterRun => ({ key: runKey(s), progress: newCenterProgress(), stats: newCenterStats() });
+const centerRunOf = (s: Settings & { centerRun?: CenterRun }) => (s.centerRun?.key === runKey(s) ? s.centerRun : newCenterRun(s));
 
 function newSession(prefix: string, settings: Settings): Session {
   const now = Date.now();
@@ -102,6 +150,7 @@ function fromV1(raw: string, fallback: Saved): Saved {
     corridor: { ...DEFAULT_CORRIDOR, ...v1.corridor },
     screenOut: v1.screenOut ?? DEFAULT_SETTINGS.screenOut,
     traderRange: v1.traderRange ?? DEFAULT_SETTINGS.traderRange,
+    bosses: true, similar: false, center: DEFAULT_CENTER, route: false, minScore: DEFAULT_SETTINGS.minScore,
   };
   const sessions: Record<string, Session> = {};
   const session = (p: string) => (sessions[p] ??= newSession(p, settings));
@@ -124,7 +173,14 @@ function load(): Saved {
   };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return { ...fallback, ...JSON.parse(raw) } as Saved;
+    if (raw) {
+      const s = { ...fallback, ...JSON.parse(raw) } as Saved;
+      // Settings added since it was saved take their defaults.
+      return {
+        ...s, draft: { ...DEFAULT_SETTINGS, ...s.draft },
+        sessions: Object.fromEntries(Object.entries(s.sessions).map(([p, x]) => [p, { ...DEFAULT_SETTINGS, ...x }])),
+      };
+    }
     const v1 = localStorage.getItem(V1_KEY);
     return v1 ? fromV1(v1, fallback) : fallback;
   } catch { return fallback; }
@@ -135,6 +191,8 @@ function save(s: Saved) {
 }
 
 const fmt = (n: number) => n.toLocaleString();
+/** Seed counts in the billions, shortened. */
+const big = (n: number) => (n < 1e6 ? fmt(Math.round(n)) : n < 1e9 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} M` : `${(n / 1e9).toFixed(1)} B`);
 const rate = (n: number) => (n >= 10 ? n.toFixed(0) : n.toFixed(2));
 const km = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
 function duration(ms: number) {
@@ -149,19 +207,28 @@ function ago(t: number) {
   return h < 48 ? `${h} h ago` : new Date(t).toLocaleDateString();
 }
 
+/** The two route parts that lose the most points. */
+const weakest = (points: number[]) => ROUTE_PARTS
+  .map((p, i) => ({ label: p.short, lost: p.max - points[i] }))
+  .sort((a, b) => b.lost - a.lost).slice(0, 2).filter(p => p.lost > 1).map(p => p.label).join(', ');
+
 /** Candidates found before the trader pass existed have no trader camps (they're rechecked on Start). */
 const hasTraders = (c: Candidate) => c.altars.some(([p]) => p === TRADERS[0].prefab);
 
 /** How a candidate looks under the settings now: both passes, its worst boss's offset from the axis (0-1),
  *  and each trader's closest pair. */
-function judge(c: Corridor, range: number, cand: Candidate) {
+function judge(s: Settings, cand: Candidate) {
+  const { corridor: c, traderRange: range } = s;
   const offsets = bossOffsets(c, cand.altars);
-  const passes = offsets.every(o => o !== null);
-  const worst = passes ? Math.max(...(offsets as number[])) : 1;
-  const worstBoss = BOSSES[offsets.indexOf(passes ? worst : null)];
+  const inside = offsets.every(o => o !== null);
+  /** Its similarity to the center looked for now, if it was compared with that. */
+  const match = s.similar && cand.center?.key === centerKey(s.center) ? cand.center : undefined;
+  const passes = s.route ? !!cand.route && cand.route.score >= s.minScore : (inside || !s.bosses) && (!s.similar || !!match);
+  const worst = inside ? Math.max(...(offsets as number[])) : 1;
+  const worstBoss = BOSSES[offsets.indexOf(inside ? worst : null)];
   const pairs = traderPairs(c, cand.altars);
-  const traders = hasTraders(cand) ? passes && pairs.every(p => p !== null && p.distance <= range) : null;
-  return { passes, worst, worstBoss, pairs, traders };
+  const traders = hasTraders(cand) ? inside && pairs.every(p => p !== null && p.distance <= range) : null;
+  return { passes, inside, match, worst, worstBoss, pairs, traders };
 }
 
 export default function SeedFinder() {
@@ -169,11 +236,13 @@ export default function SeedFinder() {
   const isOwner = status?.id === 1;
   const [saved, setSaved] = useState<Saved>(load);
   const [stats, setStats] = useState<ScanStats | null>(null);
+  const [rates, setRates] = useState<CenterRates | null>(null);
+  const [routeRates, setRouteRates] = useState<RouteRates | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
-  const scanner = useRef<SeedScanner | null>(null);
+  const scanner = useRef<{ stop(): void } | null>(null);
   const savedRef = useRef(saved);
 
   const update = (f: (s: Saved) => Saved) => setSaved(prev => {
@@ -188,20 +257,29 @@ export default function SeedFinder() {
     sessions: { ...prev.sessions, [p]: { ...f(prev.sessions[p] ?? newSession(p, prev.draft)), updated: Date.now() } },
   }));
 
-  useEffect(() => () => { scanner.current?.stop(); }, []);
+  useEffect(() => () => { scanner.current?.stop(); closePictures(); }, []);
 
   const { prefix, workers, tradersOnly, heartedOnly, sessions } = saved;
   const session = sessions[prefix];
-  const { corridor, screenOut, traderRange } = session ?? saved.draft;
+  const stored: Settings = session ?? saved.draft;
+  const settings = useMemo(() => inEffect(stored), [stored]);
+  const { corridor, screenOut, traderRange, bosses, similar, center, route, minScore } = settings;
+  const run = centerRunOf(session ?? saved.draft);
+  const routeRun = session?.routeRun ?? { progress: newRouteProgress(), stats: newRouteStats() };
   const candidates = useMemo(() => session?.candidates ?? [], [session?.candidates]);
   const totals = session?.totals ?? noTotals();
   const prefixOk = /^[A-Za-z0-9]{1,6}$/.test(prefix);
-  const progress = session?.progress ?? { next: 0, queue: [] };
-  const space = prefixOk ? seedSpace(prefix) : 0;
+  const progress = route ? { next: routeRun.progress.next, queue: [] }
+    : similar ? run.progress : session?.progress ?? { next: 0, queue: [] };
+  const space = !prefixOk ? 0 : similar ? centerSpace(prefix) : seedSpace(prefix);
+  const ready = prefixOk && (!similar || !!center.seed);
+  const finished = (route ? routeRun.progress.pending.length === 0 : similar && progress.queue.length === 0) && prefixOk && progress.next >= space;
 
   /** Show another prefix: a new one starts with the settings of the session left. */
   function switchTo(p: string) {
     setStats(null);
+    setRates(null);
+    setRouteRates(null);
     setSelected(null);
     update(s => ({ ...s, prefix: p, draft: s.sessions[s.prefix] ? settingsOf(s.sessions[s.prefix]) : s.draft }));
   }
@@ -211,24 +289,23 @@ export default function SeedFinder() {
     : { ...s, draft: f(s.draft) });
 
   function start() {
-    if (running || !prefixOk) return;
+    if (running || !ready) return;
     setError(null);
+    if (route) { startRoute(); return; }
+    if (similar) { startCenter(); return; }
     const s = savedRef.current;
     const p = s.prefix;
     const sess = s.sessions[p] ?? newSession(p, s.draft);
     const base = sess.totals;
     // Saved candidates without trader camps go first, for the trader pass.
-    const recheck = sess.candidates.filter(c => !hasTraders(c) && !sess.progress.queue.some(q => q.name === c.name))
+    const recheck = sess.candidates.filter(c => !hasTraders(c) && !c.center && !c.route && !sess.progress.queue.some(q => q.name === c.name))
       .map(c => ({ name: c.name, chance: c.chance }));
     const sc = new SeedScanner(
       { prefix: p, corridor: sess.corridor, screenOut: sess.screenOut / 100, workers: s.workers },
       { next: sess.progress.next, queue: [...recheck, ...sess.progress.queue] },
       {
         // A rechecked candidate keeps its heart.
-        candidate: c => updateSession(p, x => {
-          const old = x.candidates.find(o => o.name === c.name);
-          return { ...x, candidates: [{ ...c, hearted: old?.hearted }, ...x.candidates.filter(o => o.name !== c.name)] };
-        }),
+        candidate: c => addCandidate(p, c),
         // A rechecked candidate that no longer passes keeps its place, with the fresh camps and altars.
         rejected: (name, altars) => {
           if (savedRef.current.sessions[p]?.candidates.some(x => x.name === name))
@@ -249,19 +326,79 @@ export default function SeedFinder() {
     sc.start();
   }
 
+  function startCenter() {
+    const s = savedRef.current;
+    const p = s.prefix;
+    const sess = s.sessions[p] ?? newSession(p, s.draft);
+    const { key, ...from } = centerRunOf(sess);
+    const sc = new CenterScanner(
+      { prefix: p, spec: sess.center, bosses: sess.bosses, corridor: sess.corridor, workers: s.workers }, from.progress, from.stats,
+      {
+        candidate: c => addCandidate(p, c),
+        stats: (stats, r) => {
+          setRates(r);
+          const progress = sc.progress();
+          updateSession(p, x => ({ ...x, centerRun: { key, progress, stats } }));
+        },
+        error: message => { setError(message); setRunning(false); scanner.current = null; },
+        done: () => { setRunning(false); scanner.current = null; },
+      },
+    );
+    update(prev => ({ ...prev, sessions: { ...prev.sessions, [p]: { ...sess, updated: Date.now() } } }));
+    scanner.current = sc;
+    setRunning(true);
+    sc.start();
+  }
+
+  function startRoute() {
+    const s = savedRef.current;
+    const p = s.prefix;
+    const sess = s.sessions[p] ?? newSession(p, s.draft);
+    const from = sess.routeRun ?? { progress: newRouteProgress(), stats: newRouteStats() };
+    const sc = new RouteScanner({ prefix: p, minScore: sess.minScore, workers: s.workers }, from.progress, from.stats, {
+      candidate: c => addCandidate(p, c),
+      stats: (stats, r) => {
+        setRouteRates(r);
+        const progress = sc.progress();
+        updateSession(p, x => ({ ...x, routeRun: { progress, stats } }));
+      },
+      error: message => { setError(message); setRunning(false); scanner.current = null; },
+      done: () => { setRunning(false); scanner.current = null; },
+    });
+    update(prev => ({ ...prev, sessions: { ...prev.sessions, [p]: { ...sess, updated: Date.now() } } }));
+    scanner.current = sc;
+    setRunning(true);
+    sc.start();
+  }
+
+  /** Add a candidate, or refresh the one saved: it keeps its heart, and what only the other search works out. */
+  const addCandidate = (p: string, c: Candidate) => updateSession(p, x => {
+    const old = x.candidates.find(o => o.name === c.name);
+    return {
+      ...x, candidates: [
+        { ...c, altars: c.altars.length ? c.altars : old?.altars ?? [], center: c.center ?? old?.center, route: c.route ?? old?.route, hearted: old?.hearted },
+        ...x.candidates.filter(o => o.name !== c.name),
+      ],
+    };
+  });
+
+  /** Both searches save where they stand as they stop (their last stats). */
   function stop() {
-    const sc = scanner.current;
-    if (!sc) return;
-    const p = sc.stop();
+    scanner.current?.stop();
     scanner.current = null;
     setRunning(false);
-    updateSession(savedRef.current.prefix, x => ({ ...x, progress: p }));
   }
 
   function restart() {
     if (!confirm(`Start ${prefix} over from ${seedName(prefix, 0)}? Its candidates stay.`)) return;
-    updateSession(prefix, x => ({ ...x, progress: { next: 0, queue: [] }, totals: noTotals() }));
+    updateSession(prefix, x => (route
+      ? { ...x, routeRun: undefined }
+      : similar
+      ? { ...x, centerRun: newCenterRun(x) }
+      : { ...x, progress: { next: 0, queue: [] }, totals: noTotals() }));
     setStats(null);
+    setRates(null);
+    setRouteRates(null);
   }
 
   function deleteSession(p: string) {
@@ -274,7 +411,7 @@ export default function SeedFinder() {
       delete rest[p];
       return { ...prev, sessions: rest, draft: p === prev.prefix ? settingsOf(prev.sessions[p]) : prev.draft };
     });
-    if (p === prefix) setStats(null);
+    if (p === prefix) { setStats(null); setRates(null); }
   }
 
   const toggleHeart = (p: string, name: string) => updateSession(p, x => ({
@@ -282,13 +419,13 @@ export default function SeedFinder() {
   }));
 
   const judged = useMemo(() => candidates
-    .map(c => ({ c, ...judge(corridor, traderRange, c) }))
-    .sort((a, b) => Number(b.passes) - Number(a.passes) || Number(b.traders === true) - Number(a.traders === true)
+    .map(c => ({ c, ...judge(settings, c) }))
+    .sort((a, b) => Number(b.passes) - Number(a.passes) || (route ? (b.c.route?.score ?? 0) - (a.c.route?.score ?? 0) : 0) || (b.match?.score ?? 0) - (a.match?.score ?? 0) || Number(b.traders === true) - Number(a.traders === true)
       || a.worst - b.worst || b.c.found - a.c.found),
-  [candidates, corridor, traderRange]);
+  [candidates, settings, route]);
   const traderCount = judged.filter(j => j.traders).length;
   const heartCount = candidates.filter(c => c.hearted).length;
-  const shownRows = judged.filter(j => (!tradersOnly || j.traders) && (!heartedOnly || j.c.hearted));
+  const shownRows = judged.filter(j => (!tradersOnly || !bosses || j.traders) && (!heartedOnly || j.c.hearted));
 
   const sessionList = useMemo(() => Object.values(sessions).sort((a, b) => b.updated - a.updated), [sessions]);
   const allHearted = useMemo(() => sessionList
@@ -301,10 +438,14 @@ export default function SeedFinder() {
   const setCorridor = (k: keyof Corridor, v: string, max: number) =>
     setSettings(s => ({ ...s, corridor: { ...s.corridor, [k]: num(v, 100, max) } }));
   const st = stats;
-  const checked = totals.screenRejected + totals.exactDone;
-  const emptyMessage = heartedOnly && tradersOnly ? 'None hearted with both traders nearby.'
+  const checked = route ? routeRun.stats.scored : similar ? run.stats.checked : totals.screenRejected + totals.exactDone;
+  const rejected = similar ? run.stats.bossRejected : totals.exactRejected;
+  const missing = similar ? run.stats.missing : totals.missing;
+  const keep = bosses ? KEEP_BOSSES : KEEP;
+  const setCenter = (c: Partial<CenterSpec>) => setSettings(s => ({ ...s, center: { ...s.center, ...c } }));
+  const emptyMessage = heartedOnly && tradersOnly && bosses ? 'None hearted with both traders nearby.'
     : heartedOnly ? 'None hearted yet: ♡ a candidate to keep it.'
-    : tradersOnly && judged.length ? 'None with both traders nearby yet.' : 'None yet.';
+    : tradersOnly && bosses && judged.length ? 'None with both traders nearby yet.' : 'None yet.';
 
   return (
     <div className="asf-page">
@@ -315,7 +456,10 @@ export default function SeedFinder() {
         quick biome screen (tens of ms) that sets aside the least likely seeds, and the rest get the game&apos;s
         exact placement (~10 s per seed per worker). Each prefix is a session, with its own settings, progress and
         candidates, saved in this browser: switch between them and pick up where you left off. Heart the seeds you
-        like to keep them.
+        like to keep them. You can also look for seeds with a <strong>similar world center</strong>: pick a seed whose
+        start you like, and the finder goes through billions of seeds for the closest matches, with or without the boss filter.
+        Or look for the <strong>best boss routes</strong>: a score of 0 to 100 for playing the bosses in order on one trip south,
+        with short legs over land and everything each boss needs close by.
       </p>
 
       <div className="asf-layout">
@@ -334,11 +478,12 @@ export default function SeedFinder() {
                               onClick={() => { if (!active) switchTo(s.prefix); }}>
                         <code>{s.prefix}</code>
                         <span className="asf-session-meta">
-                          {fmt(s.totals.screenRejected + s.totals.exactDone)} checked · {s.candidates.length} found
+                          {s.route ? `${fmt(s.routeRun?.stats.scored ?? 0)} scored` : s.similar ? `${big(centerRunOf(s).stats.scanned)} scanned` : `${fmt(s.totals.screenRejected + s.totals.exactDone)} checked`} · {s.candidates.length} found
                           {hearts > 0 && <> · <span className="asf-heart-text">♥ {hearts}</span></>}
                         </span>
                         <span className="asf-session-meta">
-                          {active && running ? 'running' : s.progress.next > 0 ? `at ${seedName(s.prefix, Math.min(s.progress.next, seedSpace(s.prefix) - 1))}` : 'not started'}
+                          {active && running ? 'running' : s.route ? 'boss routes' : s.similar && s.center.seed ? `like ${s.center.seed}`
+                            : s.progress.next > 0 ? `at ${seedName(s.prefix, Math.min(s.progress.next, seedSpace(s.prefix) - 1))}` : 'not started'}
                           {' · '}{ago(s.updated)}
                         </span>
                       </button>
@@ -364,7 +509,44 @@ export default function SeedFinder() {
           )}
 
           <section className="asf-panel">
-            <form className="asf-controls" onSubmit={e => { e.preventDefault(); if (running) stop(); else start(); }}>
+            <form className="asf-controls" noValidate onSubmit={e => { e.preventDefault(); if (running) stop(); else start(); }}>
+              <fieldset className="asf-filters asf-wide">
+                <legend>Look for</legend>
+                <label className="asf-check">
+                  <input type="checkbox" checked={bosses} disabled={running || route || !similar}
+                         onChange={e => setSettings(s => ({ ...s, bosses: e.target.checked }))} />
+                  Bosses near a north-south line
+                </label>
+                <label className="asf-check">
+                  <input type="checkbox" checked={similar} disabled={running || route}
+                         onChange={e => setSettings(s => ({ ...s, similar: e.target.checked, bosses: e.target.checked ? s.bosses : true }))} />
+                  Similar world center
+                </label>
+                <label className="asf-check" title="Scores each seed for playing the bosses in order on one trip south. Used on its own.">
+                  <input type="checkbox" checked={route} disabled={running}
+                         onChange={e => setSettings(s => ({ ...s, route: e.target.checked }))} />
+                  Best boss routes
+                </label>
+              </fieldset>
+              {similar && <>
+                <label title="The seed whose world center (or pinned spot) you want others to look like.">Reference seed
+                  <input value={center.seed} maxLength={10} disabled={running} spellCheck={false} placeholder="e.g. HHcLC5acQt"
+                         onChange={e => setCenter({ seed: e.target.value.trim(), x: 0, z: 0 })} />
+                </label>
+                <label title="How much around the pin to compare.">Radius to compare (m)
+                  <Num min={500} max={5000} step={100} value={center.radius} disabled={running} onChange={radius => setCenter({ radius })} />
+                </label>
+                <label title="How far from the pin another seed's world center may sit on the master map. Closer is more alike; the score ranks them either way.">
+                  Center within (m)
+                  <Num min={0} max={500} step={10} value={center.distance} disabled={running} onChange={distance => setCenter({ distance })} />
+                </label>
+                <label title="Metres east of the reference seed's world center.">Pin X (east)
+                  <Num min={-10500} max={10500} step={10} value={center.x} disabled={running} onChange={x => setCenter({ x })} />
+                </label>
+                <label title="Metres north of the reference seed's world center.">Pin Z (north)
+                  <Num min={-10500} max={10500} step={10} value={center.z} disabled={running} onChange={z => setCenter({ z })} />
+                </label>
+              </>}
               <label title="Each prefix is its own session: type a new one to start one, or an old one to resume it.">Prefix
                 <input value={prefix} maxLength={6} disabled={running} spellCheck={false}
                        onChange={e => switchTo(e.target.value.trim())} />
@@ -373,11 +555,16 @@ export default function SeedFinder() {
                 <input type="number" min={1} max={navigator.hardwareConcurrency || 16} value={workers} disabled={running}
                        onChange={e => update(s => ({ ...s, workers: num(e.target.value, 1, navigator.hardwareConcurrency || 16) }))} />
               </label>
-              <label title="Screened seeds with the lowest estimated chance skip the exact check. 0 checks every seed exactly.">
+              {route && <label title="A seed is dropped as soon as this score is out of its reach: higher is quicker per seed, and finds fewer. Around 1 in 300 random seeds reaches 60.">
+                Minimum score (0-100)
+                <Num min={30} max={100} step={1} value={minScore} disabled={running} onChange={minScore => setSettings(s => ({ ...s, minScore }))} />
+              </label>}
+              {!similar && !route && <label title="Screened seeds with the lowest estimated chance skip the exact check. 0 checks every seed exactly.">
                 Screen out lowest (%)
                 <input type="number" min={0} max={90} step={5} value={screenOut} disabled={running}
                        onChange={e => setSettings(s => ({ ...s, screenOut: num(e.target.value, 0, 90) }))} />
-              </label>
+              </label>}
+              {bosses && <>
               <label>Half-width at spawn (m)
                 <input type="number" min={100} max={5000} step={100} value={corridor.center} disabled={running}
                        onChange={e => setCorridor('center', e.target.value, 5000)} />
@@ -396,9 +583,10 @@ export default function SeedFinder() {
                 <input type="number" min={100} max={10000} step={100} value={traderRange}
                        onChange={e => setSettings(s => ({ ...s, traderRange: num(e.target.value, 100, 10000) }))} />
               </label>
+              </>}
               <div className="asf-buttons">
-                <button type="submit" disabled={!prefixOk} className={running ? 'asf-stop' : 'asf-start'}>
-                  {running ? 'Stop' : progress.next > 0 || progress.queue.length > 0 ? 'Resume' : 'Start'}
+                <button type="submit" disabled={!running && (!ready || finished)} className={running ? 'asf-stop' : 'asf-start'}>
+                  {running ? 'Stop' : finished ? 'Finished' : progress.next > 0 || progress.queue.length > 0 ? 'Resume' : 'Start'}
                 </button>
                 <button type="button" onClick={restart} disabled={running || !session || (progress.next === 0 && checked === 0)}>Restart prefix</button>
               </div>
@@ -406,15 +594,38 @@ export default function SeedFinder() {
             {!prefixOk && <div className="asf-error">The prefix is 1 to 6 letters or digits.</div>}
             {prefixOk && (
               <div className="asf-position">
-                {running ? 'Screening at' : progress.next > 0 ? 'Resumes at' : 'Starts at'}{' '}
+                {running ? (similar || route ? 'Scanning at' : 'Screening at') : similar && progress.next >= space && space > 0 ? 'Scanned to' : progress.next > 0 ? 'Resumes at' : 'Starts at'}{' '}
                 <code>{seedName(prefix, Math.min(st?.next ?? progress.next, space - 1))}</code>
                 <span className="asf-muted"> of {seedName(prefix, 0)} … {seedName(prefix, space - 1)}
-                  {progress.queue.length > 0 && !running && ` · ${progress.queue.length} queued for the exact check`}
+                  {progress.queue.length > 0 && !running && ` · ${progress.queue.length} queued for the ${similar ? 'close' : 'exact'} check`}
                   {!session && ' · a new session'}</span>
               </div>
             )}
+            {prefixOk && similar && !center.seed && <div className="asf-position">Enter the seed whose world center you like.</div>}
             {error && <div className="asf-error">{error}</div>}
 
+            {route ? (
+              <div className="asf-stats" aria-live="polite">
+                <Stat label="Seeds scanned" value={big(routeRun.stats.scanned)} hint={`${big(routeRun.stats.near)} on good terrain`} />
+                <Stat label="Candidates" value={fmt(candidates.length)} accent hint={`♥ ${fmt(heartCount)}`} />
+                <Stat label="Best score" value={judged[0]?.c.route ? judged[0].c.route.score.toFixed(1) : '–'} hint={judged[0]?.c.route && judged[0].c.name} />
+                <Stat label="Scored" value={fmt(routeRun.stats.scored)} hint="the best of each 4,096" />
+                <Stat label="Scored / s" value={routeRates ? rate(routeRates.scoreRate) : '–'} hint={routeRates?.scoreMs ? `${(routeRates.scoreMs / 1000).toFixed(1)} s each` : undefined} />
+                <Stat label="Elapsed" value={duration(routeRun.stats.elapsedMs)} hint="all runs" />
+              </div>
+            ) : similar ? (
+              <div className="asf-stats" aria-live="polite">
+                <Stat label="Seeds scanned" value={big(run.stats.scanned)} hint={space ? `${Math.floor(run.stats.scanned / space * 100)}% of ${big(space)}` : undefined} />
+                <Stat label="Candidates" value={fmt(candidates.length)} accent hint={`${bosses ? `${fmt(traderCount)} with traders · ` : ''}♥ ${fmt(heartCount)}`} />
+                <Stat label="Best match" value={judged[0]?.match ? percent(judged[0].match.score) : '–'} hint={judged[0]?.match && judged[0].c.name} />
+                <Stat label="Centers nearby" value={big(run.stats.near)} hint={`within ${center.distance} m`} />
+                <Stat label="Checked closely" value={fmt(run.stats.checked)} hint={rates ? `${rates.queued} queued` : `best ${keep} of the scan`} />
+                {bosses && <Stat label="Failed on bosses" value={fmt(run.stats.bossRejected)} />}
+                <Stat label="Seeds / s" value={rates ? (rates.scanDone ? 'scan done' : big(rates.scanRate)) : '–'}
+                      hint={rates?.checkMs ? `check ${(rates.checkMs / 1000).toFixed(1)} s each` : undefined} />
+                <Stat label="Elapsed" value={duration(run.stats.elapsedMs)} hint="all runs" />
+              </div>
+            ) : (
             <div className="asf-stats" aria-live="polite">
               <Stat label="Checked" value={fmt(checked)} hint={`${fmt(totals.screened)} screened`} />
               <Stat label="Candidates" value={fmt(candidates.length)} accent hint={`${fmt(traderCount)} with traders · ♥ ${fmt(heartCount)}`} />
@@ -425,13 +636,31 @@ export default function SeedFinder() {
               <Stat label="Exact running" value={st ? `${st.exactRunning}` : '–'} hint={st ? `${st.queued} queued` : undefined} />
               <Stat label="Elapsed" value={duration(totals.elapsedMs)} hint={st ? `this run ${duration(st.elapsedMs)}` : 'all runs'} />
             </div>
+            )}
 
-            {totals.exactRejected > 0 && (
+            {route && routeRun.stats.scored > 0 && (
+              <div className="asf-missing">
+                <h2>Where seeds were dropped</h2>
+                <p className="asf-muted">The phase after which each seed could no longer reach the minimum score. Early is quick.</p>
+                {ROUTE_PHASES.map((label, i) => {
+                  const f = routeRun.stats.dropped[i] / routeRun.stats.scored;
+                  return (
+                    <div key={label} className="asf-bar">
+                      <span>{label}</span>
+                      <span className="asf-bar-track"><span style={{ width: `${f * 100}%`, background: '#7a86b8' }} /></span>
+                      <span className="asf-num">{Math.round(f * 100)}%</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {bosses && rejected > 0 && (
               <div className="asf-missing">
                 <h2>Why exact checks failed</h2>
                 <p className="asf-muted">Share of this session&apos;s rejected seeds with no altar of each boss in the corridor.</p>
                 {BOSSES.map((b, i) => {
-                  const f = (totals.missing[i] ?? 0) / totals.exactRejected;
+                  const f = (missing[i] ?? 0) / rejected;
                   return (
                     <div key={b.prefab} className="asf-bar">
                       <span>{b.label}</span>
@@ -446,15 +675,15 @@ export default function SeedFinder() {
 
           <section className="asf-panel">
             <div className="asf-cand-head">
-              <h2>Candidates <span className="asf-muted">({candidates.length}, {traderCount} with traders, {heartCount} hearted)</span></h2>
+              <h2>Candidates <span className="asf-muted">({candidates.length}{bosses && `, ${traderCount} with traders`}, {heartCount} hearted)</span></h2>
               <label className="asf-check">
                 <input type="checkbox" checked={heartedOnly} onChange={e => update(s => ({ ...s, heartedOnly: e.target.checked }))} />
                 Hearted only
               </label>
-              <label className="asf-check">
+              {bosses && <label className="asf-check">
                 <input type="checkbox" checked={tradersOnly} onChange={e => update(s => ({ ...s, tradersOnly: e.target.checked }))} />
                 Traders nearby only
-              </label>
+              </label>}
               {candidates.length > heartCount && (
                 <button type="button" onClick={() => {
                   if (confirm(`Clear ${candidates.length - heartCount} candidates of ${prefix}?${heartCount ? ' Hearted ones stay.' : ''}`))
@@ -471,13 +700,18 @@ export default function SeedFinder() {
                       <tr>
                         <th aria-label="Heart" />
                         <th>Seed</th>
-                        <th title="How far the least central boss is off the axis, as a share of the corridor's half-width there">Worst boss</th>
-                        {TRADERS.map(t => <th key={t.prefab} title={`Closest ${t.label} camp to an altar of ${BOSSES.find(b => b.prefab === t.boss)!.label} inside the corridor`}>{t.label}</th>)}
+                        {route && <th title="Out of 100">Score</th>}
+                        {route && <th title="Spawn to Fader by way of each boss, in straight lines">Route</th>}
+                        {route && <th title="The parts of the score that fall shortest">Weakest</th>}
+                        {similar && <th title="How alike the biomes, coasts and heights are within the radius, rivers included. Unrelated seeds score around 40%.">Similar</th>}
+                        {similar && <th title="How far its world center is from the pin on the master map">Offset</th>}
+                        {bosses && <th title="How far the least central boss is off the axis, as a share of the corridor's half-width there">Worst boss</th>}
+                        {bosses && TRADERS.map(t => <th key={t.prefab} title={`Closest ${t.label} camp to an altar of ${BOSSES.find(b => b.prefab === t.boss)!.label} inside the corridor`}>{t.label}</th>)}
                         <th />
                       </tr>
                     </thead>
                     <tbody>
-                      {shownRows.map(({ c, passes, worst, worstBoss, pairs, traders }) => (
+                      {shownRows.map(({ c, passes, inside, match, worst, worstBoss, pairs, traders }) => (
                         <tr key={c.name} className={`${c.name === selected ? 'sel' : ''} ${passes ? '' : 'asf-dim'}`}
                             onClick={() => setSelected(c.name === selected ? null : c.name)}
                             onMouseEnter={() => setHovered(c.name)} onMouseLeave={() => setHovered(null)}>
@@ -486,13 +720,20 @@ export default function SeedFinder() {
                                     aria-label={c.hearted ? `Unheart ${c.name}` : `Heart ${c.name}`}
                                     onClick={e => { e.stopPropagation(); toggleHeart(prefix, c.name); }}>{c.hearted ? '♥' : '♡'}</button>
                           </td>
-                          <td><code>{c.name}</code>{traders && <span className="asf-badge" title="Through pass 2: both traders nearby">2</span>}</td>
-                          <td>{passes ? <>{worstBoss.label} <span className="asf-muted">{Math.round(worst * 100)}%</span></> : <span className="asf-muted">outside the corridor now</span>}</td>
-                          {TRADERS.map((t, i) => {
+                          <td><code>{c.name}</code>{bosses && traders && <span className="asf-badge" title="Through pass 2: both traders nearby">2</span>}</td>
+                          {route && <td className="asf-num">{c.route ? c.route.score.toFixed(1) : <span className="asf-muted">–</span>}</td>}
+                          {route && <td className="asf-num asf-muted">{c.route ? km(routeLength(c.route)) : '–'}</td>}
+                          {route && <td className="asf-muted">{c.route && weakest(c.route.points)}</td>}
+                          {similar && <td className="asf-num">{match ? percent(match.score)
+                            : <span className="asf-muted" title="Not compared with this center">–</span>}</td>}
+                          {similar && <td className="asf-num asf-muted">{match ? `${Math.round(match.distance)} m` : '–'}</td>}
+                          {bosses && <td>{!c.altars.length ? <span className="asf-muted">not checked</span> : inside ? <>{worstBoss.label} <span className="asf-muted">{Math.round(worst * 100)}%</span></> : <span className="asf-muted">outside the corridor now</span>}</td>}
+                          {bosses && TRADERS.map((t, i) => {
                             const p = pairs[i];
                             return (
                               <td key={t.prefab} className="asf-num">
-                                {!hasTraders(c) ? <span className="asf-muted" title="Found before the trader pass: rechecked on the next Start">?</span>
+                                {!c.altars.length ? <span className="asf-muted">–</span>
+                                  : !hasTraders(c) ? <span className="asf-muted" title="Found before the trader pass: rechecked on the next Start">?</span>
                                   : p ? <span className={p.distance <= traderRange ? 'asf-near' : 'asf-muted'}>{km(p.distance)}</span>
                                   : <span className="asf-muted">–</span>}
                               </td>
@@ -514,6 +755,11 @@ export default function SeedFinder() {
         </div>
 
         <aside className="asf-panel asf-side">
+          {route && <RoutePanel candidate={shown && { name: shown.c.name, route: shown.c.route }}
+                                onScored={(name, r) => { addCandidate(prefix, routeCandidate(name, r)); setSelected(name); }} />}
+          {similar && <CenterPanel spec={center} locked={running} onPin={(x, z) => setCenter({ x, z })}
+                                   candidate={shown && { name: shown.c.name, match: shown.match }} />}
+          {bosses && <>
           <CorridorDiagram corridor={corridor} altars={shown?.c.altars} pairs={shown?.pairs} range={traderRange} />
           <div className="asf-legend">
             {BOSSES.map(b => <span key={b.prefab}><i style={{ background: b.color }} />{b.label}</span>)}
@@ -524,9 +770,27 @@ export default function SeedFinder() {
               ? <>Altars of <strong>{shown.c.name}</strong>: filled inside the corridor, hollow outside. Lines join each trader to its boss (solid within {km(traderRange)}).</>
               : <>The band is the search area: every boss needs an altar inside it, narrower in the Deep North and Ash Lands. Hover or select a candidate to see its altars.</>}
           </p>
+          </>}
         </aside>
       </div>
     </div>
+  );
+}
+
+/** A whole number: typed freely (a minus sign, an empty box), kept within limits once it is one. */
+function Num({ value, onChange, min, max, step, disabled }: {
+  value: number; onChange(n: number): void; min: number; max: number; step: number; disabled: boolean;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  const clamp = (v: string) => Math.min(max, Math.max(min, Math.round(Number(v) || 0)));
+  return (
+    <input type="number" min={min} max={max} step={step} disabled={disabled} value={text ?? value}
+           onChange={e => {
+             setText(e.target.value);
+             const n = Number(e.target.value);
+             if (e.target.value !== '' && n >= min && n <= max) onChange(clamp(e.target.value));
+           }}
+           onBlur={() => { if (text) onChange(clamp(text)); setText(null); }} />
   );
 }
 

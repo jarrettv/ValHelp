@@ -65,8 +65,23 @@ public class WorldGenerator
     /// heights do. For quick per-seed biome screens (the seed finder).</summary>
     public static WorldGenerator BiomesOnly(int seed, int worldGenVersion) => new(seed, worldGenVersion, rivers: false);
 
-    WorldGenerator(int seed, int worldGenVersion, bool rivers)
+    /// <summary>A generator without the Deep North's own streams (a third of construction's
+    /// cost), right everywhere but there until <see cref="AddDeepNorthStreams"/>. The seed's
+    /// filled 12 m grid saves working out most of the heights placing streams tries.</summary>
+    public static WorldGenerator WithoutDeepNorthStreams(int seed, int worldGenVersion, BiomeGrid grid) =>
+        new(seed, worldGenVersion, rivers: true, deepNorthStreams: false, grid);
+
+    /// <summary>Set while <see cref="WithoutDeepNorthStreams"/> places streams.</summary>
+    private readonly BiomeGrid? m_grid;
+    /// <summary>The offset of every biome's small relief (<see cref="Locations.BiomePoints"/>).</summary>
+    internal float ReliefOffset => m_offset3;
+
+    /// <summary>Finish a <see cref="WithoutDeepNorthStreams"/> generator.</summary>
+    public void AddDeepNorthStreams() => PlaceStreams(isDN: true);
+
+    WorldGenerator(int seed, int worldGenVersion, bool rivers, bool deepNorthStreams = true, BiomeGrid? grid = null)
     {
+        m_grid = grid;
         m_seed = seed;
         m_version = worldGenVersion;
         VersionSetup(m_version);
@@ -88,7 +103,7 @@ public class WorldGenerator
         m_streamSeed = UnityRandom.Range(int.MinValue, int.MaxValue);
         m_offset4 = UnityRandom.Range(-10000, 10000);
 
-        if (rivers) Pregenerate();
+        if (rivers) Pregenerate(deepNorthStreams);
     }
 
     private void VersionSetup(int version)
@@ -109,7 +124,7 @@ public class WorldGenerator
     public IReadOnlyList<River> GetStreams() => m_streams;
     public IReadOnlyDictionary<Vector2i, RiverPoint[]> GetRiverPoints() => m_riverPoints;
 
-    private void Pregenerate()
+    private void Pregenerate(bool deepNorthStreams)
     {
         FindLakes();
         m_rivers = PlaceRivers();
@@ -118,15 +133,19 @@ public class WorldGenerator
         // North), once with the Deep North's raised pregeneration height
         // (rendered only inside it). Only the first list is kept.
         m_streams = PlaceStreams(isDN: false);
-        PlaceStreams(isDN: true);
+        if (deepNorthStreams) PlaceStreams(isDN: true);
     }
 
     // === GetBiome ===
 
-    public Biome GetBiome(float wx, float wy)
+    public Biome GetBiome(float wx, float wy) => GetBiome(wx, wy, out _);
+
+    /// <summary>The biome, with the base height it was worked out from (in 200 m units;
+    /// before rivers and each biome's own relief), for the seed finder's quick checks.</summary>
+    public Biome GetBiome(float wx, float wy, out float baseHeight)
     {
         float num = DUtils.Length(wx, wy);
-        float baseHeight = GetBaseHeight(wx, wy, menuTerrain: false);
+        baseHeight = GetBaseHeight(wx, wy, menuTerrain: false);
         float num2 = (float)((double)WorldAngle(wx, wy) * 100.0);
 
         if (IsAshlands(wx, wy))
@@ -744,6 +763,8 @@ public class WorldGenerator
         float num = 99999f;
         for (int i = 0; i < points.Count; i++)
         {
+            // (Too far off on one axis is too far: most points, and cheaper to tell.)
+            if (Math.Abs(points[i].x - p.x) > maxDistance || Math.Abs(points[i].y - p.y) > maxDistance) continue;
             if (points[i] != p)
             {
                 float d = Vector2.Distance(p, points[i]);
@@ -820,12 +841,35 @@ public class WorldGenerator
         return list;
     }
 
+    /// <summary>
+    /// With a grid: whether a spot is plainly under water or too high for a stream
+    /// (streams start at 26-31 m and end at 36-44 m), so its height needn't be worked
+    /// out. Under water: every cell around is Ocean, which is 4 m deep land at most.
+    /// Too high: base heights over <paramref name="high"/> all around, on land that
+    /// builds on them, with no river to cut in.
+    /// </summary>
+    private bool NoStreamAt(float x, float y, float high)
+    {
+        if (m_grid == null) return false;
+        int k = m_grid.CellOf(x, y), size = m_grid.Size;
+        var biome = m_grid.Biome;
+        bool ocean = true, tall = true;
+        for (int row = k - size; row <= k + size; row += size)
+            for (int c = row - 1; c <= row + 1; c++)
+            {
+                ocean &= biome[c] == 8;
+                tall &= m_grid.Base[c] > high && biome[c] != 2;
+            }
+        return ocean || (tall && !m_riverPoints.ContainsKey(GetRiverGrid(x, y)));
+    }
+
     private bool FindStreamStartPoint(int iterations, float minHeight, float maxHeight, out Vector2 p, out float starth, bool riverPreGen)
     {
         for (int i = 0; i < iterations; i++)
         {
             float x = UnityRandom.Range(-10000f, 10000f);
             float y = UnityRandom.Range(-10000f, 10000f);
+            if (NoStreamAt(x, y, 0.25f)) continue;
             float h = GetPregenerationHeight(x, y, riverPreGen);
             if (h > minHeight && h < maxHeight)
             {
@@ -849,6 +893,7 @@ public class WorldGenerator
             float angle = UnityRandom.Range(0f, MathF.PI * 2f);
             // Mathf.Sin/Cos: the double functions, rounded (MathF's float ones can differ by an ulp).
             Vector2 point = start + new Vector2((float)Math.Sin(angle), (float)Math.Cos(angle)) * len;
+            if (NoStreamAt(point.x, point.y, 0.35f)) continue;
             float h = GetPregenerationHeight(point.x, point.y, riverPreGen);
             if (h > minHeight && h < maxHeight)
             {

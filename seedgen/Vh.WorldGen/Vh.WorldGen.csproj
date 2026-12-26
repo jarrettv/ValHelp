@@ -19,5 +19,7 @@
          (scripts/export_poi_contents.py). -->
     <EmbeddedResource Include="Data/dungeons.json.gz" LogicalName="dungeons.json.gz" />
     <EmbeddedResource Include="Data/contents.json" LogicalName="contents.json" />
+    <!-- The seed finder's boss route atlas (RouteAtlas; seedgen's route-atlas command). -->
+    <EmbeddedResource Include="Data/route-atlas.bin" LogicalName="route-atlas.bin" />
   </ItemGroup>
 </Project>

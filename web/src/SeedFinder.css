@@ -51,12 +51,13 @@
   gap: 0.5rem 0.75rem;
   align-items: end;
 }
-.asf-controls label { display: flex; flex-direction: column; gap: 3px; font-size: 0.8rem; color: #bbb; }
-.asf-controls input {
+.asf-controls label:not(.asf-check) { display: flex; flex-direction: column; gap: 3px; font-size: 0.8rem; color: #bbb; }
+.asf-controls input:not([type="checkbox"]) {
   background: #1a1a2e; border: 1px solid #444; border-radius: 4px;
   color: #eee; padding: 4px 8px; width: 100%; box-sizing: border-box; margin: 0;
 }
 .asf-buttons { display: flex; gap: 0.5rem; grid-column: 1 / -1; }
+.asf-wide { grid-column: 1 / -1; }
 .asf-page button {
   background: #2a2a44; border: 1px solid #555; border-radius: 4px;
   color: #eee; padding: 4px 10px; cursor: pointer; width: auto; margin: 0;
@@ -151,3 +152,39 @@
 }
 .asf-page .asf-heart:hover { color: #ff6b8b; }
 .asf-page .asf-heart.on { color: #ff6b8b; }
+
+/* Similar world centers: the reference map with its pin, and two centers side by side. */
+.asf-filters { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; border: none; padding: 0; margin: 0; }
+.asf-filters legend { padding: 0; margin-bottom: 4px; font-size: 0.8rem; color: #bbb; }
+.asf-center { width: 100%; display: flex; flex-direction: column; gap: 0.6rem; }
+.asf-center code { color: #f0c75e; }
+.asf-views { display: flex; }
+.asf-page .asf-views button { border-radius: 0; font-size: 0.8rem; padding: 2px 8px; }
+.asf-page .asf-views button:first-child { border-radius: 4px 0 0 4px; border-right: none; }
+.asf-page .asf-views button:last-child { border-radius: 0 4px 4px 0; }
+.asf-page .asf-views button[aria-pressed='true'] { background: #4a4420; border-color: #f0c75e88; }
+.asf-refmap, .asf-compare-map {
+  position: relative; aspect-ratio: 1; background: #1a1a2e; overflow: hidden;
+  display: grid; place-items: center;
+}
+.asf-refmap { border-radius: 6px; width: min(100%, 520px, calc(100dvh - 24rem)); min-width: min(100%, 280px); margin: 0 auto; }
+.asf-refmap canvas, .asf-refmap svg, .asf-compare-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.asf-refmap svg.can-pin { cursor: crosshair; touch-action: none; }
+.asf-refmap-note { position: relative; color: #bbb; font-size: 0.85rem; text-align: center; padding: 0.5rem; }
+.asf-refmap-note.asf-error { color: #ff8080; }
+.asf-r-spawn { stroke: #fff; fill: none; }
+.asf-r-radius { fill: none; stroke: #f0c75e; }
+.asf-r-pin { fill: #e5484d; stroke: #fff; stroke-width: 1.2; }
+.asf-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.asf-compare figure { margin: 0; min-width: 0; }
+.asf-compare-map { border-radius: 50%; border: 2px solid #f0c75e88; }
+.asf-compare figcaption { display: flex; flex-direction: column; align-items: center; margin-top: 4px; font-size: 0.85rem; overflow-wrap: anywhere; }
+.asf-side > .asf-center + .asf-diagram { border-top: 1px solid #333; padding-top: 0.75rem; }
+
+/* Best boss routes */
+.asf-route-parts { display: flex; flex-direction: column; gap: 0.3rem; }
+.asf-route-parts .asf-bar { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 3.4rem; font-size: 0.8rem; }
+.asf-route-line { fill: none; stroke: #fff; stroke-width: 90; stroke-dasharray: 260 140; stroke-linejoin: round; }
+.asf-route-stop { stroke: #111; stroke-width: 60; }
+.asf-score-seed { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; }
+.asf-score-seed label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: #bbb; }
