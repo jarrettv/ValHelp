@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0 (alpha 9)
+
+- New Processing world modifier for Trophy and Boss Runs: stations and crops take Normal, 0.75x, 0.5x, 0.25x or 0.1x the usual time (at 0.1x an hour's wait takes 6 minutes). Covers the smelter, kiln, frigid kiln, blast furnace, eitr refinery, spinning wheel, windmill, fermenter, sap extractor, crops and saplings, including what's already in progress. The hot tub and cooking stations are unchanged.
+- Boss Run presets: Quick uses 0.5x processing and Casual 0.25x. Classic, Immortal and the Trophy Run presets stay Normal.
+
 ## 0.8.1 (alpha 8)
 
 - The Thunderstore description now covers Boss Runs, speed runs, faster boats and the map features.
