@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.1 (alpha 9)
+
+- The trophy popup slides out from under the score, stays 7 seconds (was 5), then drifts down and fades. Boss trophies stay 10 seconds: the biome bosses and Hildir's and the Bog Witch's.
+- Finishing a biome gets its own, bigger popup after the trophy's: a ring and a check mark draw themselves beside "MEADOWS COMPLETE" and the biome's bonus. The trophy popup now shows only that trophy's points. Collecting every trophy shows "ALL TROPHIES COMPLETE" the same way.
+- The pause menu's run info is a dark panel under the buttons, much bigger and easier to read: the run type and preset, then the run's settings and world modifiers in two even columns, each a label with its value in gold. FunRun's own settings always show, even at Normal. FUNRUN and the version sit under the panel.
+- Boss Run presets: Quick now has portal items, boats x 2, processing x 0.1 and normal respawns (no Cheat Death). Immortal records a Hardcore death penalty. Casual is renamed Relaxed: normal combat, very easy death penalty, resources x 1.5, boats x 1.5, processing x 0.5, Cheat Death.
+- Processing now speeds up beehives too.
+- New Trophy Run preset, Quick 3h, in place of Hunt 5h: very easy death penalty, double resources, no raids, portal items, Cheat Death, 100% trophy drops, Fast map markers, boats x 2, processing x 0.1 and a 3 hour countdown.
+- "Reset to normal" is gone from a run's World Modifiers screen, and the space it took with it: the presets reset it.
+- A new Trophy Run opens on Custom, set like Quick 3h but with a 4 hour limit, ready to change.
+- New Run goes straight to the World Modifiers screen, without the Yes/No question first; Cancel there backs out.
+- The World Modifiers screen has a warning box at its bottom right: these modifiers are locked for the whole run, so start a new run to try different settings.
+- Choosing a locked preset shows its name in place of "Customize", and every slider knob becomes a padlock and every checkbox shows one in place of its tick (gold where it's on, faint where it's off), so it's plain why they can't be changed. Custom brings back "Customize" and the controls, and its button has an open padlock.
+- Multipliers follow the game's own style, like its Resources slider: Boat Speed and Processing read "x 2" and "x 0.5", the map replay's speed "x 60".
+- Trophies picked up back to back each get their popup: the next waits until the current one has shown for 2 seconds, then pushes it down and out as it comes in.
+
 ## 0.9.0 (alpha 9)
 
 - New Processing world modifier for Trophy and Boss Runs: stations and crops take Normal, 0.75x, 0.5x, 0.25x or 0.1x the usual time (at 0.1x an hour's wait takes 6 minutes). Covers the smelter, kiln, frigid kiln, blast furnace, eitr refinery, spinning wheel, windmill, fermenter, sap extractor, crops and saplings, including what's already in progress. The hot tub and cooking stations are unchanged.
