@@ -13,6 +13,7 @@ import './ModFunRun.css';
 // tools/make_streamer_kit.py and tools/make_title_logos.py.
 
 const BASE = '/funrun';
+const THUNDERSTORE = 'https://thunderstore.io/c/valheim/p/ValHelp/FunRun/';
 const KIT = `${BASE}/kit`;
 
 interface Release {
@@ -115,10 +116,10 @@ export default function ModFunRun() {
       </div>
 
       <div className="tracker-get">
-        {zip
-          ? <a className="funrun-download" href={zip} download>Download FunRun {r!.version}</a>
-          : <span className="tracker-meta">{release.isLoading ? 'Loading…' : 'No download yet.'}</span>}
-        {r && <span className="tracker-meta">{(r.size / 1024).toFixed(0)} KB · {r.released} · <strong className="funrun-alpha">Alpha</strong>: tell us what breaks</span>}
+        <a className="funrun-download" href={THUNDERSTORE} target="_blank" rel="noreferrer">Get FunRun on Thunderstore</a>
+        <span className="tracker-meta">
+          {r ? <>Latest {r.version} · {r.released} · </> : null}<strong className="funrun-alpha">Alpha</strong>: tell us what breaks
+        </span>
       </div>
 
       <nav className="funrun-jump" aria-label="On this page">
@@ -135,33 +136,34 @@ export default function ModFunRun() {
       <section id="install">
         <h2>Install with Gale</h2>
         <p className="tracker-meta">
-          <a href="https://github.com/Kesomannen/gale" target="_blank" rel="noreferrer">Gale</a> is a free mod manager that keeps modded Valheim apart from your normal game.
+          <a href="https://github.com/Kesomannen/gale" target="_blank" rel="noreferrer">Gale</a> is a free mod manager: it keeps modded Valheim
+          apart from your normal game and keeps FunRun up to date.
         </p>
         <ol className="chars-steps">
           <li>In Gale, pick <strong>Valheim</strong> and make a profile, e.g. <em>FunRun</em>.</li>
-          <li><strong>Browse</strong>: install <strong>BepInExPack_Valheim</strong> by denikson.</li>
-          <li>{zip ? <a href={zip} download>Download the FunRun zip</a> : 'Download the FunRun zip'} (don&apos;t unzip it).</li>
-          <li><strong>Import</strong> › <strong>Local mod</strong> › pick the zip.</li>
+          <li><strong>Browse</strong>: search for <strong>FunRun</strong> and install it. Gale adds BepInExPack for you.</li>
           <li><strong>Launch game</strong>: the menu says <em>NOW WITH MORE FUN</em>.</li>
         </ol>
-        <p className="tracker-meta">New version? Import the new zip the same way; it replaces the old one.</p>
+        <ul className="funrun-kit-notes">
+          <li>New version out? Gale shows it on the mod: click <strong>Update</strong>.</li>
+          <li>r2modman and the Thunderstore app work the same way: search for FunRun.</li>
+        </ul>
 
         <details className="tracker-direct">
-          <summary>Install by hand</summary>
-          <ol className="chars-steps">
+          <summary>Download it yourself</summary>
+          <p className="tracker-meta">
+            {zip ? <a href={zip} download>Download FunRun {r!.version}</a> : (release.isLoading ? 'Loading…' : 'No download yet.')}
+            {r && <> · {(r.size / 1024).toFixed(0)} KB · {r.released}</>}. You'll have to update it by hand.
+          </p>
+          <ul className="funrun-kit-notes">
+            <li><strong>Gale:</strong> <strong>Import</strong> › <strong>Local mod</strong> › pick the zip (don&apos;t unzip it).</li>
             <li>
-              Install <a href="https://thunderstore.io/c/valheim/p/denikson/BepInExPack_Valheim/" target="_blank" rel="noreferrer">BepInExPack Valheim</a> into
-              your Valheim folder.
+              <strong>By hand:</strong> install <a href="https://thunderstore.io/c/valheim/p/denikson/BepInExPack_Valheim/" target="_blank" rel="noreferrer">BepInExPack Valheim</a>,
+              then copy <code>plugins/FunRun.dll</code> from the zip into <code>Valheim/BepInEx/plugins</code>.
             </li>
-            <li>Copy <code>plugins/FunRun.dll</code> from the zip into <code>Valheim/BepInEx/plugins</code>.</li>
-          </ol>
+          </ul>
+          {r && <code className="tracker-hash">SHA-256 {r.sha256}</code>}
         </details>
-        {r && (
-          <details className="tracker-direct">
-            <summary>Check the file</summary>
-            <code className="tracker-hash">SHA-256 {r.sha256}</code>
-          </details>
-        )}
       </section>
 
       <section id="streamers">

@@ -19,13 +19,13 @@ const FEATURES: Feature[] = [
   {
     title: 'Boss Runs',
     icon: ['M20 4v5l-9 7l-4 4l-3 -3l4 -4l7 -9z', 'M6.5 11.5l6 6'],
-    points: ['All 8 bosses, any order, against the clock', 'Summon items tracked as you go', 'Classic, Quick, Immortal or Casual'],
+    points: ['All 8 bosses, any order, against the clock', 'Summon items tracked as you go', 'Classic, Quick, Immortal or Relaxed'],
   },
   {
     title: 'Run presets',
     icon: ['M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M4 6l8 0', 'M16 6l4 0', 'M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
       'M4 12l2 0', 'M10 12l10 0', 'M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M4 18l11 0', 'M19 18l1 0'],
-    points: ['Hunt, Rush, Casual or Custom', 'Fair or 100% trophy drops', 'Countdowns from 2 to 5 hours'],
+    points: ['Hunt, Quick, Rush or Custom', 'Fair or 100% trophy drops', 'Countdowns from 2 to 5 hours, or none'],
   },
   {
     title: 'Map Markers',
@@ -62,7 +62,7 @@ const FEATURES: Feature[] = [
     title: 'Faster processing',
     icon: ['M6.5 7h11', 'M6.5 17h11', 'M6 20v-2a6 6 0 1 1 12 0v2a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1z',
       'M6 4v2a6 6 0 1 0 12 0v-2a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1z'],
-    points: ['Up to 10x faster', 'Smelters, kilns, fermenters, sap', 'Crops and trees grow faster too'],
+    points: ['Up to 10x faster', 'Smelters, kilns, fermenters, sap, honey', 'Crops and trees grow faster too'],
     isNew: true,
   },
   {
