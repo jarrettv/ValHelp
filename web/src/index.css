@@ -434,6 +434,10 @@ section.loading {
   border: 1px solid red;
   background-color: #a9000033;
 }
+.alert.warning {
+  border: 1px solid #fcce03;
+  background-color: #fcce0322;
+}
 .alert.success {
   border: 1px solid rgb(1, 148, 3);
   background-color: #0e780033;

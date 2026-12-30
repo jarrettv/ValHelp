@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
-import { Event as Ev, EventStatus, Player } from '../domain/event';
+import { Event as Ev, EventStatus, Player, isTrophy } from '../domain/event';
 import '../lib/vector-map.js';
 import './EventMap.css';
 import TimelineSlider from './TimelineSlider';
@@ -157,6 +157,7 @@ function buildPlayerMapData(
   gs: number,
   maxTime: number | null,
   scoreData: Record<string, ScorePoint[]>,
+  startMs: number | null, // set when the logs' own times are exact, so they needn't be found on the path
 ): PlayerMapData[] {
   return players.map((player, i) => {
     const color = PLAYER_COLORS[i % PLAYER_COLORS.length];
@@ -187,6 +188,8 @@ function buildPlayerMapData(
       return bestT;
     };
 
+    const timeOf = (log: Player['logs'][number]) => startMs !== null ? (new Date(log.at).getTime() - startMs) / 1000 : findPathTime(log.x, log.z);
+
     // Collect bonuses by position for this player
     const bonusMap = new Map<string, string>();
     for (const log of player.logs) {
@@ -198,9 +201,9 @@ function buildPlayerMapData(
     // Trophies from player logs, timed by nearest path point
     const trophies: TrophyMarker[] = [];
     for (const log of player.logs) {
-      if (!log.code.startsWith('Trophy')) continue;
+      if (!isTrophy(log.code)) continue;
       if (log.x === 0 && log.z === 0) continue;
-      const t = findPathTime(log.x, log.z);
+      const t = timeOf(log);
       if (maxTime !== null && t > maxTime) continue;
       const bonus = bonusMap.get(`${log.x},${log.z}`) || null;
       trophies.push({ code: log.code, x: log.x, z: log.z, bonus, at: t });
@@ -211,7 +214,7 @@ function buildPlayerMapData(
     for (const log of player.logs) {
       if (!log.code.startsWith('Penalty')) continue;
       if (log.x === 0 && log.z === 0) continue;
-      const t = findPathTime(log.x, log.z);
+      const t = timeOf(log);
       if (maxTime !== null && t > maxTime) continue;
       penalties.push({ code: log.code, x: log.x, z: log.z, at: t });
     }
@@ -221,7 +224,7 @@ function buildPlayerMapData(
     for (const log of player.logs) {
       if (log.code !== 'Portal' && !log.code.startsWith('Portal:')) continue;
       if (log.x === 0 && log.z === 0) continue;
-      const t = findPathTime(log.x, log.z);
+      const t = timeOf(log);
       if (maxTime !== null && t > maxTime) continue;
       portals.push({ code: log.code, x: log.x, z: log.z, at: t });
     }
@@ -351,9 +354,17 @@ function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, r: numbe
 
 // ── Component ────────────────────────────────────────────────────
 
-interface EventMapProps { event: Ev; onClose: () => void; }
+/** What the map needs of an event: a Trophy Hunt one or a FunRun one. */
+type MapEvent = Pick<Ev, 'seed' | 'status' | 'startAt' | 'endAt' | 'players'>;
 
-const EventMap: React.FC<EventMapProps> = ({ event, onClose }) => {
+interface EventMapProps {
+  event: MapEvent;
+  onClose: () => void;
+  /** Where the players' paths come from, when it isn't the tracker: live here, and all at once under /all. */
+  pathsUrl?: string;
+}
+
+const EventMap: React.FC<EventMapProps> = ({ event, onClose, pathsUrl }) => {
   const mapAreaRef = useRef<HTMLDivElement>(null);
   const glCanvasRef = useRef<HTMLCanvasElement>(null);
   const markerCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -404,6 +415,7 @@ const EventMap: React.FC<EventMapProps> = ({ event, onClose }) => {
   // Effective scrub position on the timeline (seconds since event start).
   const currentScrub = scrubTime ?? (isLive ? elapsedNow : eventDurationSec);
 
+  const sidebarModes: SidebarMode[] = pathsUrl ? ['scores'] : ['scores', 'drops', 'equip', 'skills'];
   const [sidebarMode, setSidebarMode] = useState<SidebarMode>('scores');
   const [sidebarOpen, setSidebarOpen] = useState(typeof window !== 'undefined' && window.innerWidth > 768);
   const [itemDb, setItemDb] = useState<Map<string, DataItem> | null>(null);
@@ -668,10 +680,10 @@ const EventMap: React.FC<EventMapProps> = ({ event, onClose }) => {
     if (!stateRef.current.ready) return;
     const gs = window.VectorMap.getGridSize();
     stateRef.current.playerMapData = buildPlayerMapData(
-      activePlayers, stateRef.current.pathData, gs, scrubTime, stateRef.current.scoreData
+      activePlayers, stateRef.current.pathData, gs, scrubTime, stateRef.current.scoreData, pathsUrl ? eventStartMs : null
     );
     scheduleUpdate();
-  }, [activePlayers, scheduleUpdate, scrubTime]);
+  }, [activePlayers, scheduleUpdate, scrubTime, pathsUrl, eventStartMs]);
 
   // Stable ref so SSE handlers always call the latest rebuildMapData without causing reconnects
   const rebuildRef = useRef(rebuildMapData);
@@ -731,10 +743,10 @@ const EventMap: React.FC<EventMapProps> = ({ event, onClose }) => {
   useEffect(() => {
     if (!mapReady) return;
 
-    const seed = encodeURIComponent(event.seed);
+    const paths = pathsUrl ?? `/api/track/map/${encodeURIComponent(event.seed)}/paths`;
 
     if (isLive) {
-      const es = new EventSource(`/api/track/map/${seed}/paths`);
+      const es = new EventSource(paths);
 
       es.addEventListener('init', (e: MessageEvent) => {
         const payload = JSON.parse(e.data);
@@ -768,7 +780,7 @@ const EventMap: React.FC<EventMapProps> = ({ event, onClose }) => {
       return () => es.close();
     } else {
       let cancelled = false;
-      fetch(`/api/track/map/${seed}/paths/all`)
+      fetch(`${paths}/all`)
         .then(r => r.ok ? r.json() : null)
         .then(payload => {
           if (cancelled || !payload) return;
@@ -784,7 +796,7 @@ const EventMap: React.FC<EventMapProps> = ({ event, onClose }) => {
         });
       return () => { cancelled = true; };
     }
-  }, [event.seed, isLive, mapReady]); // stable deps — no rebuildMapData
+  }, [event.seed, isLive, mapReady, pathsUrl]); // stable deps — no rebuildMapData
 
   // ── Update trophy markers when event players change ──
   useEffect(() => {
@@ -1050,7 +1062,7 @@ const EventMap: React.FC<EventMapProps> = ({ event, onClose }) => {
             {sidebarOpen && (
               <div className="sidebar-content">
                 <div className="sidebar-tabs">
-                  {(['scores', 'drops', 'equip', 'skills'] as SidebarMode[]).map(mode => (
+                  {sidebarModes.map(mode => (
                     <button
                       key={mode}
                       className={sidebarMode === mode ? 'active' : ''}
@@ -1150,7 +1162,7 @@ const SidebarScores: React.FC<{
           <div className="sb-score-big" style={{ color }}>{score}</div>
           <div className="sb-score-icons">
             {logs.map((log, i) =>
-              log.code.startsWith('Trophy') ? (
+              isTrophy(log.code) ? (
                 <img key={i} src={iconUrl(log.code)} alt="" className="sb-score-icon" style={{ outlineColor: color }} />
               ) : log.code.startsWith('Penalty') ? (
                 <img key={i} src={`/img/Penalty/${log.code}.webp`} alt="" className="sb-score-icon penalty" style={{ outlineColor: color }} />

@@ -6,9 +6,10 @@ import { getFriendlyDateRange, getShortDateRange } from "../utils/date";
 
 interface EventPreviewProps {
   event: EventRow;
+  to?: string;
 }
 
-export default function EventPreview({ event }: EventPreviewProps) {
+export default function EventPreview({ event, to = `/events/${event.id}` }: EventPreviewProps) {
   const [isStartingSoon, setIsStartingSoon] = useState(false);
 
   useEffect(() => {
@@ -34,7 +35,7 @@ export default function EventPreview({ event }: EventPreviewProps) {
             {getShortDateRange(new Date(event.startAt), new Date(event.endAt))}
           </div>
         </div>
-        <Link to={`/events/${event.id}`}>View</Link>
+        <Link to={to}>View</Link>
       </div>
       {isStartingSoon && <div className="status active">✨ Starting soon ✨</div>}
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.25rem", margin: "0.3rem 0 0 3rem" }}>

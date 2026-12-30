@@ -3,6 +3,7 @@ using ValHelpApi.Config;
 using ValHelpApi.ModuleAdmin;
 using ValHelpApi.ModuleCharacters;
 using ValHelpApi.ModuleEvents;
+using ValHelpApi.ModuleFunRun;
 using ValHelpApi.ModuleRuns;
 using ValHelpApi.ModuleSeries;
 using ValHelpApi.ModuleStuff;
@@ -26,6 +27,7 @@ builder.Services.AddHostedService<EventsSeedMaker>();
 builder.Services.AddHostedService<TrackLogTracker>();
 builder.Services.AddHostedService<TrackHuntTracker>();
 WorldsEvents.AddRateLimit(builder.Services);
+builder.Services.AddFunRun();
 
 builder.Services.AddCors(options =>
 {
@@ -53,6 +55,7 @@ if (app.Environment.IsDevelopment())
 app.MapEndpointsAdmin();
 app.MapEndpointsCharacters();
 app.MapEndpointsEvents();
+app.MapEndpointsFunRun();
 app.MapEndpointsRuns();
 app.MapEndpointsSeries();
 app.MapEndpointsStuff();

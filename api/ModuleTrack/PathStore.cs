@@ -157,6 +157,12 @@ public class PathStore
         }
     }
 
+    /// <summary>Passes something on to whoever is watching, without keeping it. For events with their own storage.</summary>
+    public void Publish(string key, PathEvent evt)
+    {
+        if (_seeds.TryGetValue(key, out var state)) Broadcast(state, evt);
+    }
+
     // ── Internal ──
 
     private static void Broadcast(SeedState state, PathEvent evt)

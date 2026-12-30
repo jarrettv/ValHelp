@@ -19,6 +19,7 @@ export const EVENT_TYPES: EventCategory[] = [
   { slug: "rush", label: "Rush", mode: "TrophyRush" },
   { slug: "saga", label: "Saga", mode: "TrophySaga" },
   { slug: "trailblazer", label: "Trailblazer", mode: "TrophyTrailblazer" },
+  { slug: "funrun", label: "FunRun", mode: "FunRun" },
 ];
 
 export const DEFAULT_CATEGORY_SLUG = "hunt-4h";

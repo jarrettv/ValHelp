@@ -37,6 +37,9 @@ export interface PlayerLog {
   z: number;
 }
 
+/** A trophy, or the picture of a boss that has none (Kall). */
+export const isTrophy = (code: string) => code.startsWith("Trophy") || code.startsWith("Bestiary_");
+
 export interface Player {
   eventId: number;
   userId: number;

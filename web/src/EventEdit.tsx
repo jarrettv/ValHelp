@@ -87,7 +87,7 @@ export default function EventEdit() {
     mutation.mutate(formObject);
   };
 
-  const canDelete = status!.id === 1 || data?.players.some((p) => p.userId === status!.id && Math.abs(p.status) === 1);
+  const canDelete = status?.id === 1 || data?.players.some((p) => p.userId === status?.id && Math.abs(p.status) === 1);
 
   const onDelete = async () => {
     if (window.confirm("Are you sure you want to delete this event?")) {
@@ -112,7 +112,12 @@ export default function EventEdit() {
     <section id="event-page">
       <form className="area" style={{ maxWidth: '530px' }} onSubmit={handleSubmit}>
         {Number(id ?? 0) === 0 && (
-          <div className="alert info">Odin thanks you for organizing a new event</div>
+          <div className="alert warning">
+            <div>
+              <b>Playing with FunRun? Host from the game instead.</b><br />
+              Choose New Run, then Scheduled Event. Events made on this page don&apos;t show up in <Link style={{ margin: 0 }} to="/mods/funrun">FunRun</Link>.
+            </div>
+          </div>
         )}
         {Number(id ?? 0) > 1 && (
           <div className="alert info"><div>Last updated <TimeAgo targetTime={new Date(data.updatedAt)} /> ago by {data.updatedBy}</div><Link style={{ margin: "0" }} to={ id === "0" ? '/' : `/events/${id}`}>Back</Link></div>

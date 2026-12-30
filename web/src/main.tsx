@@ -11,6 +11,7 @@ import Auth from './Auth.tsx'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import Profile from './Profile.tsx'
 import Obs from './Obs.tsx'
+import FunRunEvent from './FunRunEvent.tsx'
 import Event from './Event.tsx'
 import EventEdit from './EventEdit.tsx'
 import Events from './Events.tsx'
@@ -92,6 +93,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/events/all/:category" element={<Events />} />
             <Route path="/events/private" element={<PrivateEvents />} />
             <Route path="/events/private/:password" element={<Event />} />
+            <Route path="/events/funrun/:id" element={<FunRunEvent />} />
             <Route path="/events/:id" element={<Event />} />
             <Route path="/events/:id/edit" element={<EventEdit />} />
             <Route path="/events/:id/timeline" element={<EventTimelineView />} />

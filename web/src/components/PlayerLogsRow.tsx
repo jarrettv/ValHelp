@@ -1,5 +1,5 @@
 import React from 'react';
-import { Player } from '../domain/event';
+import { Player, isTrophy } from '../domain/event';
 import "./PlayerRow.css";
 import { PlayerTrophy } from './PlayerTrophy';
 import { PlayerPenalty } from './PlayerPenalty';
@@ -35,7 +35,7 @@ const PlayerLogsRow: React.FC<PlayerLogsRowProps> = ({ player, onEditSelf }) => 
         {player.logs
         .sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime())
         .map((log, index) =>
-          log.code.startsWith("Trophy") ? <PlayerTrophy key={index} code={log.code} /> :
+          isTrophy(log.code) ? <PlayerTrophy key={index} code={log.code} /> :
           log.code.startsWith("Penalty") ? <PlayerPenalty key={index} code={log.code} /> :
           log.code.startsWith("Bonus") ? <PlayerBonus key={index} code={log.code} /> : null
         )}

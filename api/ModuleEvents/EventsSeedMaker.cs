@@ -129,24 +129,25 @@ public class EventsSeedMaker : BackgroundService
         await cache.RemoveAsync($"event-{eventId}");
 
         _logger.LogInformation("Event {eventId}: seed={seed}, submitting to seedgen", eventId, hunt.Seed);
-        _ = SubmitToSeedGen(hunt.Seed);
+        _ = SubmitToSeedGen(hunt.Seed, _config, _httpClientFactory, _logger);
     }
 
-    private async Task SubmitToSeedGen(string seed)
+    /// <summary>Has the map for a seed drawn ahead of time, so it's there when people open it.</summary>
+    internal static async Task SubmitToSeedGen(string seed, IConfiguration config, IHttpClientFactory http, ILogger logger)
     {
-        var seedGenUrl = _config["SeedGenUrl"];
+        var seedGenUrl = config["SeedGenUrl"];
         if (string.IsNullOrEmpty(seedGenUrl)) return;
 
         try
         {
-            var client = _httpClientFactory.CreateClient();
+            var client = http.CreateClient();
             client.Timeout = TimeSpan.FromSeconds(10);
             var resp = await client.PostAsJsonAsync($"{seedGenUrl}/api/seedgen/submit", new { seed });
-            _logger.LogInformation("Seedgen submit {seed}: {status}", seed, resp.StatusCode);
+            logger.LogInformation("Seedgen submit {seed}: {status}", seed, resp.StatusCode);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Seedgen submit failed for {seed} — will generate on demand", seed);
+            logger.LogWarning(ex, "Seedgen submit failed for {seed} — will generate on demand", seed);
         }
     }
 

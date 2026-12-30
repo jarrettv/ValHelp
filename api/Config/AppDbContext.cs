@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using ValHelpApi.ModuleAdmin;
 using ValHelpApi.ModuleCharacters;
 using ValHelpApi.ModuleEvents;
+using ValHelpApi.ModuleFunRun;
 using ValHelpApi.ModuleRuns;
 using ValHelpApi.ModuleSeries;
 using ValHelpApi.ModuleStuff;
@@ -47,6 +48,7 @@ public class AppDbContext : DbContext
         AdminActivate.OnModelCreating(modelBuilder);
         CharActivate.OnModelCreating(modelBuilder);
         EventsActivate.OnModelCreating(modelBuilder);
+        FunRunActivate.OnModelCreating(modelBuilder);
         RunsActivate.OnModelCreating(modelBuilder);
         SeriesActivate.OnModelCreating(modelBuilder);
         StuffActivate.OnModelCreating(modelBuilder);

@@ -8,9 +8,10 @@ import { EventStatus } from "../domain/event";
 
 interface EventHighlightProps {
   event: EventRow;
+  to?: string;
 }
 
-export default function EventHighlight({ event }: EventHighlightProps) {
+export default function EventHighlight({ event, to = `/events/${event.id}` }: EventHighlightProps) {
 
   const getEventHours = () => {
     const startAt = new Date(event.startAt);
@@ -29,7 +30,7 @@ export default function EventHighlight({ event }: EventHighlightProps) {
             { event.status >= EventStatus.Over && <>Ended <TimeAgo targetTime={new Date(event.endAt)} /> ago</> }
           </div>
         </div>
-        <Link to={`/events/${event.id}`}>View</Link>
+        <Link to={to}>View</Link>
       </div>
       <div>
         {event.players

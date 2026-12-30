@@ -82,7 +82,7 @@ public static class CharDevices
         db.Add(link);
         await db.SaveChangesAsync();
 
-        var verifyUrl = $"{ctx.Request.Scheme}://{ctx.Request.Host}/link?code={link.UserCode}";
+        var verifyUrl = $"{ctx.Request.Scheme}://{ctx.Request.Host}/link?code={link.UserCode}{(name == "FunRun" ? "&app=funrun" : "")}"; // the page has its own words for the game
         return TypedResults.Ok(new StartResp(link.DeviceCode, link.UserCode, verifyUrl,
             (int)LinkLifetime.TotalSeconds, PollIntervalSeconds));
     }

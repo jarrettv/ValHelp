@@ -6,6 +6,7 @@ import { EVENT_TYPES, findEventType } from "./components/eventCategories";
 import "./Events.css"
 import "./components/CategoryLayout.css";
 import { useEvents } from "./hooks/useEvents";
+import { useFunRunEvents } from "./hooks/useFunRunEvents";
 import { EventStatus } from "./domain/event";
 
 export default function Events() {
@@ -13,7 +14,13 @@ export default function Events() {
   const type = findEventType(categorySlug);
   const { data, isError, isPending } = useEvents();
 
-  const events = data?.data ?? [];
+  const { data: funRun } = useFunRunEvents();
+
+  // The two are numbered apart, so each row says where its page is.
+  const events = [
+    ...(data?.data ?? []).map(e => ({ ...e, to: `/events/${e.id}` })),
+    ...(funRun?.data ?? []).map(e => ({ ...e, to: `/events/funrun/${e.id}` })),
+  ];
   const filtered = type ? events.filter(e => e.mode === type.mode) : events;
   const sorted = [...filtered].sort(
     (a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime()
@@ -38,9 +45,9 @@ export default function Events() {
         {!isPending && !isError && (
           <div>
             {sorted.map(event => (
-              <div key={event.id}>
-                {event.status < EventStatus.Live && <EventPreview event={event} />}
-                {event.status >= EventStatus.Live && <EventHighlight event={event} />}
+              <div key={event.to}>
+                {event.status < EventStatus.Live && <EventPreview event={event} to={event.to} />}
+                {event.status >= EventStatus.Live && <EventHighlight event={event} to={event.to} />}
               </div>
             ))}
             {sorted.length === 0 && <section className="competition empty">No events</section>}
