@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.10.0 (alpha 10)
+
+- Fun Games is now **All Runs**: Trophy and Boss Runs in one list, newest first, each with its icon, date and how it went. The side panel has Continue Run and two tabs: Progress (a Boss Run now lists every boss and when it fell) and Rules (everything the run was set to). The Food, Comfort and Join Event placeholders are gone.
+- The main menu has a card with the run you last played, if it isn't finished: Continue drops you straight into it. New Run and All Runs are there too.
+- **Events:** play the same run as everyone else, on the same seed and the same clock. There's a practice every Wednesday and a tournament every Saturday, shown on the main menu in your own time. Press I'm In to join.
+- Sign in with a code: the game opens valheim.help, you approve it there, and you pick the name other players see.
+- Load In opens 10 minutes before the start. You can look around the start line until the countdown reaches GO.
+- During an event your place sits on your picture, the players around you are listed on the right with their new trophies, and holding H shows everyone. J there switches to your own board.
+- Logged out or crashed? Rejoin is on the main menu. The clock keeps running, and a logout costs what it always does.
+- Events can be watched live on valheim.help: everyone's path on the world's map as they play, with trophies, deaths and scores, and the whole event again afterwards. Your position is sent only during events, never in your own runs.
+- Host your own: New Run, Scheduled Event. Public events are listed for everyone, private ones have a six-character code for Join by Code. With a preset, two players signed up 48 hours ahead make it a tournament. Custom rules are always practice.
+- Leaderboard, in All Runs: everyone's best tournament result for each preset.
+- Fixed: a run could vanish from All Runs if the game was killed before the new world's first save.
+- Change, on the card, opens the character screen to pick or make the viking your new runs are copied from.
+- New Run is one wide screen: Trophy Run or Boss Run, the presets, every rule on the left and Start Run on the right.
+- New Run makes your viking for you, with the name and looks of your last one. If the selected viking has never played, it uses that one.
+- Fixed: Continue Run could load the run's world with whichever character was selected, instead of the run's own.
+- FunRun speaks German and Brazilian Portuguese: it follows the language you picked in Valheim's settings, and shows English in every other language. These are first translations, so corrections from native speakers are very welcome.
+- Translators can fix or add a language without building the mod: put a `German.json` (the game's name for the language) in `BepInEx/config/FunRun`. See the README.
+- The pause menu names the world modifiers as the World Modifiers screen does: "Resource Rate" and "Raid Rate" instead of "Resources" and "Raids".
+- The yellow tag on the main menu logo shows a different message each time the start screen loads. There are eleven, from "NOW WITH MORE FUN!" to "GO FAST, HAVE FUN, DON'T DIE!".
+
 ## 0.9.1 (alpha 9)
 
 - The trophy popup slides out from under the score, stays 7 seconds (was 5), then drifts down and fades. Boss trophies stay 10 seconds: the biome bosses and Hildir's and the Bog Witch's.
