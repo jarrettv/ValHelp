@@ -63,14 +63,13 @@ const FEATURES: Feature[] = [
     icon: ['M6.5 7h11', 'M6.5 17h11', 'M6 20v-2a6 6 0 1 1 12 0v2a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1z',
       'M6 4v2a6 6 0 1 0 12 0v-2a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1z'],
     points: ['Up to 10x faster', 'Smelters, kilns, fermenters, sap, honey', 'Crops and trees grow faster too'],
-    isNew: true,
   },
   {
     title: 'Events',
     icon: ['M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12',
       'M16 3l0 4', 'M8 3l0 4', 'M4 11l16 0', 'M8 15h2v2h-2l0 -2'],
-    points: ['Race others on the same seed', 'Random "god" seeds', 'Join with Discord'],
-    soon: true,
+    points: ['Everyone on the same seed and clock', 'Wednesday practice, Saturday tournament, or host your own', 'Watch live on the map'],
+    isNew: true,
   },
 ];
 
