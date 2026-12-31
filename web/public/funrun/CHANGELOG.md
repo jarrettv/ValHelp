@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.1 (alpha 12)
+
+- **End Run** (was Forfeit) in the pause menu now ends Boss Runs and Boss Run events too. The bosses you've killed so far are your result.
+- God and ghost mode turn on however a run ends: time's up, the last boss or trophy, or an Immortal death once you respawn.
+
 ## 0.11.0 (alpha 11)
 
 - **Boss Run events have no time limit.** They end when everyone is done, or after 2 days. In a tournament your result counts as soon as you're done.
