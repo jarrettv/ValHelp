@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.0 (alpha 11)
+
+- **Boss Run events have no time limit.** They end when everyone is done, or after 2 days. In a tournament your result counts as soon as you're done.
+- **Event Check:** every event needs the latest FunRun, and tournaments allow no other mods except Tuba Walk, Yakkity Fast, Wearable Trophies and Disable Build Menu Drag. The game shows what to fix.
+- The weekly events are now called Rush Tournament and Quicky Practice.
+- Rush 4h and Casual Rush have no raids.
+- J cycles the Trophy Run row like in Boss Runs: Compact, Full or Hidden, at the bottom left or right.
+- Finishing a biome shows a simple popup, like picking up a trophy. All popups stay 6 seconds.
+- The Trophy Run timer is bold.
+- Fixed: the event list was drawn over the leaderboard after switching tabs. Found by nikontheline, thank you!
+- Fixed: Tab switched pages behind an open window.
+
 ## 0.10.0 (alpha 10)
 
 - Fun Games is now **All Runs**: Trophy and Boss Runs in one list, newest first, each with its icon, date and how it went. The side panel has Continue Run and two tabs: Progress (a Boss Run now lists every boss and when it fell) and Rules (everything the run was set to). The Food, Comfort and Join Event placeholders are gone.
