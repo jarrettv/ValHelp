@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import Trophy from "./Trophy";
 import { EventRow } from "../hooks/useEvents";
 import { useEffect, useState } from "react";
-import { getFriendlyDateRange, getShortDateRange } from "../utils/date";
+import { getFriendlyDateRange, getFriendlyStart, getShortDateRange } from "../utils/date";
 
 interface EventPreviewProps {
   event: EventRow;
@@ -29,10 +29,10 @@ export default function EventPreview({ event, to = `/events/${event.id}` }: Even
             <small>by {event.createdBy}</small>
           </h3>
           <div className="timing wide">
-            {getFriendlyDateRange(new Date(event.startAt), new Date(event.endAt))}
+            {event.noLimit ? getFriendlyStart(new Date(event.startAt)) : getFriendlyDateRange(new Date(event.startAt), new Date(event.endAt))}
           </div>
           <div className="timing mobile">
-            {getShortDateRange(new Date(event.startAt), new Date(event.endAt))}
+            {event.noLimit ? getFriendlyStart(new Date(event.startAt), true) : getShortDateRange(new Date(event.startAt), new Date(event.endAt))}
           </div>
         </div>
         <Link to={to}>View</Link>

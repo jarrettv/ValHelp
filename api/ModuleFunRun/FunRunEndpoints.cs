@@ -24,6 +24,7 @@ namespace ValHelpApi.ModuleFunRun;
 ///   POST   join                 I'm In, with a private event's code
 ///   POST   events/{id}/progress you've loaded in, or what you have so far; answers with the standings
 ///   GET    events/{id}          the standings
+///   GET    check                the latest version and the mods allowed in tournaments (FunRunChecks)
 ///   GET    leaderboard          everyone's best tournament result for a run
 ///   GET    watch, events/{id}/watch and /paths: for the site, see FunRunWatch
 /// </summary>
@@ -40,7 +41,7 @@ public static class FunRunEndpoints
     internal static void Map(WebApplication app)
     {
         var api = app.MapGroup("api/funrun");
-        api.MapGet("home", async (HttpContext ctx, AppDbContext db, TimeProvider clock) => await GetHome(db, await Me(ctx, db), Now(clock)));
+        api.MapGet("home", async (HttpContext ctx, AppDbContext db, TimeProvider clock) => await GetHome(ctx, db, await Me(ctx, db), Now(clock)));
         api.MapPut("me", PutMe);
         api.MapPost("events", PostEvent);
         api.MapPut("events/{id:int}", PutEvent);
@@ -51,6 +52,7 @@ public static class FunRunEndpoints
         api.MapPost("events/{id:int}/progress", PostProgress);
         api.MapGet("events/{id:int}", GetEvent);
         api.MapGet("leaderboard", GetLeaderboard);
+        api.MapGet("check", (FunRunChecks checks) => checks.Rules);
         api.MapGet("watch", FunRunWatch.GetList);
         api.MapGet("events/{id:int}/watch", FunRunWatch.GetWatch);
         api.MapGet("events/{id:int}/paths", FunRunWatch.GetPaths);
@@ -73,16 +75,21 @@ public static class FunRunEndpoints
     static IResult SignIn => No("signIn", StatusCodes.Status401Unauthorized);
     internal static IResult Gone => No("gone", StatusCodes.Status404NotFound);
 
+    static FunRunChecks Checks(HttpContext ctx) => ctx.RequestServices.GetRequiredService<FunRunChecks>();
+    /// <summary>Too old for events. 0.10.0 doesn't know the word, but its own for "rules" asks whether FunRun is up to date.</summary>
+    static IResult Behind(HttpContext ctx) => No(ctx.Request.Headers.ContainsKey(FunRunChecks.VersionHeader) ? "version" : "rules");
+
     // ---- what the menu shows
 
     public record PlayerDto(int Id, string Name, string? Avatar);
     public record InDto(int Id, string Name, string? Avatar, bool Loaded, int Score);
     /// <param name="Tournament">Null: not settled; it becomes one with enough people in 48 hours ahead.</param>
     /// <param name="Players">In the order they signed up; best first once it has started.</param>
-    /// <param name="Seed">Only for people who are in, from 10 minutes before the start.</param>
+    /// <param name="Seed">Only for people who are in, from 10 minutes before the start, and with the latest version unless they've already loaded in.</param>
     public record EventDto(int Id, string? Name, string Kind, string Run, FunRunRules.Custom? Rules, DateTime StartAt, DateTime EndAt,
         PlayerDto? Host, bool Private, string? Code, bool? Tournament, bool In, bool Done, InDto[] Players, string? Seed, int DeathCost, int LogoutCost);
-    public record HomeDto(DateTime Now, PlayerDto? Me, EventDto[] Events);
+    /// <param name="Check">What a player's game needs, for its checklist.</param>
+    public record HomeDto(DateTime Now, PlayerDto? Me, EventDto[] Events, FunRunChecks.Dto Check);
 
     static string? Png(string avatarUrl) =>
         avatarUrl.StartsWith("/api/avatar/") && avatarUrl.EndsWith(".webp") ? "/api/funrun/avatar/" + avatarUrl["/api/avatar/".Length..^".webp".Length] + ".png" : null;
@@ -101,7 +108,7 @@ public static class FunRunEndpoints
     internal static readonly Comparer<FunRunEntry> BestFirst = Comparer<FunRunEntry>.Create((a, b) =>
         FunRunRules.Compare((a.Score, a.LastAt), (b.Score, b.LastAt)) is var c && c != 0 ? c : a.UserId.CompareTo(b.UserId));
 
-    static EventDto Dto(FunRunEvent e, int? me, Dictionary<int, PlayerDto> people, DateTime now)
+    static EventDto Dto(FunRunEvent e, int? me, Dictionary<int, PlayerDto> people, DateTime now, bool behind = false)
     {
         var mine = IsIn(e, me);
         var cost = FunRunRules.CostOf(e);
@@ -111,17 +118,20 @@ public static class FunRunEndpoints
             [.. (now < e.StartAt ? e.Entries.OrderBy(x => x.JoinedAt) : e.Entries.Order(BestFirst))
                 .Where(x => x.LeftAt == null && people.ContainsKey(x.UserId))
                 .Select(x => { var p = people[x.UserId]; return new InDto(p.Id, p.Name, p.Avatar, x.LoadedAt != null, x.Score); })],
-            mine && now >= e.StartAt - FunRunRules.LoadIn ? e.Seed : null, cost.death, cost.logout);
+            mine && now >= e.StartAt - FunRunRules.LoadIn && (!behind || e.Entries.Single(x => x.UserId == me).LoadedAt != null) ? e.Seed : null, cost.death, cost.logout);
     }
 
-    static async Task<IResult> GetHome(AppDbContext db, int? me, DateTime now)
+    static async Task<IResult> GetHome(HttpContext ctx, AppDbContext db, int? me, DateTime now)
     {
+        var checks = Checks(ctx);
+        var (behind, notice) = (checks.Behind(ctx), checks.OldNotice(ctx));
         var events = await db.Set<FunRunEvent>().AsNoTracking().Include(e => e.Entries)
             .Where(e => !e.Cancelled && e.EndAt > now)
             .Where(e => e.Code == null || me != null && (e.HostId == me || e.Entries.Any(x => x.UserId == me)))
             .OrderBy(e => e.StartAt).ThenBy(e => e.Id).ToListAsync();
         var people = await People(db, events.SelectMany(e => e.Entries.Select(x => x.UserId).Concat(e.HostId is { } h ? [h] : [])).Concat(me is { } m ? [m] : []));
-        return Results.Ok(new HomeDto(now, me is { } id ? people.GetValueOrDefault(id) : null, [.. events.Select(e => Dto(e, me, people, now))]));
+        return Results.Ok(new HomeDto(now, me is { } id ? people.GetValueOrDefault(id) : null, 
+            [.. events.Select(e => { var dto = Dto(e, me, people, now, behind); return notice == null ? dto : dto with { Name = notice }; })], checks.Rules));
     }
 
     // ---- the player's own name
@@ -133,7 +143,7 @@ public static class FunRunEndpoints
         if (await Me(ctx, db) is not { } me) return SignIn;
         if (FunRunRules.Tidy(req.Name, 2, 16) is not { } name) return No("name", StatusCodes.Status400BadRequest);
         await db.Database.ExecuteSqlAsync($"INSERT INTO funrun_players (user_id, name) VALUES ({me}, {name}) ON CONFLICT (user_id) DO UPDATE SET name = {name}");
-        return await GetHome(db, me, Now(clock));
+        return await GetHome(ctx, db, me, Now(clock));
     }
 
     // ---- hosting
@@ -162,6 +172,7 @@ public static class FunRunEndpoints
     static async Task<IResult> PostEvent(EventReq req, HttpContext ctx, AppDbContext db, TimeProvider clock)
     {
         if (await Me(ctx, db) is not { } me) return SignIn;
+        if (Checks(ctx).Behind(ctx)) return Behind(ctx);
         var now = Now(clock);
         var e = new FunRunEvent { HostId = me, CreatedAt = now };
         if (Fill(e, req, now) is { } error) return No(error, StatusCodes.Status400BadRequest);
@@ -169,7 +180,7 @@ public static class FunRunEndpoints
         e.Entries.Add(new FunRunEntry { UserId = me, JoinedAt = now }); // hosting counts as I'm In
         db.Add(e);
         await db.SaveChangesAsync();
-        return await GetHome(db, me, now);
+        return await GetHome(ctx, db, me, now);
     }
 
     static Task<IResult> PutEvent(int id, EventReq req, HttpContext ctx, AppDbContext db, TimeProvider clock) =>
@@ -192,7 +203,7 @@ public static class FunRunEndpoints
             await db.SaveChangesAsync();
             await tx.CommitAsync();
         }
-        return await GetHome(db, me, now);
+        return await GetHome(ctx, db, me, now);
     }
 
     // ---- signing up
@@ -203,7 +214,7 @@ public static class FunRunEndpoints
     {
         if (await Me(ctx, db) is not { } me) return SignIn;
         var e = await db.Set<FunRunEvent>().AsNoTracking().Include(x => x.Entries).SingleOrDefaultAsync(x => x.Id == id);
-        return e == null || !CanSee(e, me) ? Gone : await SignUp(db, id, me, Now(clock));
+        return e == null || !CanSee(e, me) ? Gone : await SignUp(ctx, db, id, me, Now(clock));
     }
 
     static async Task<IResult> JoinByCode(CodeReq req, HttpContext ctx, AppDbContext db, TimeProvider clock)
@@ -212,23 +223,25 @@ public static class FunRunEndpoints
         var code = FunRunRules.TidyCode(req.Code);
         var now = Now(clock);
         var id = await db.Set<FunRunEvent>().Where(x => x.Code == code && !x.Cancelled && x.EndAt > now).Select(x => (int?)x.Id).SingleOrDefaultAsync();
-        return id == null ? No("code", StatusCodes.Status404NotFound) : await SignUp(db, id.Value, me, now);
+        return id == null ? No("code", StatusCodes.Status404NotFound) : await SignUp(ctx, db, id.Value, me, now);
     }
 
-    static async Task<IResult> SignUp(AppDbContext db, int id, int me, DateTime now)
+    static async Task<IResult> SignUp(HttpContext ctx, AppDbContext db, int id, int me, DateTime now)
     {
+        if (Checks(ctx).Behind(ctx)) return Behind(ctx);
         await using (var tx = await db.Database.BeginTransactionAsync())
         {
             var e = await FunRunSchedule.Lock(db, id);
             if (e is not { Cancelled: false }) return Gone;
             if (now >= e.StartAt) return No("started");
+            if (e.Tournament == true && !FunRunChecks.ModsPass(ctx)) return No("mods");
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO funrun_entries (event_id, user_id, joined_at) VALUES ({id}, {me}, {now})
                 ON CONFLICT (event_id, user_id) DO UPDATE SET left_at = NULL, joined_at = {now} WHERE funrun_entries.left_at IS NOT NULL
                 """);
             await tx.CommitAsync();
         }
-        return await GetHome(db, me, now);
+        return await GetHome(ctx, db, me, now);
     }
 
     static async Task<IResult> Leave(int id, HttpContext ctx, AppDbContext db, TimeProvider clock)
@@ -244,7 +257,7 @@ public static class FunRunEndpoints
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.LeftAt, now).SetProperty(x => x.LoadedAt, (DateTime?)null));
             await tx.CommitAsync();
         }
-        return await GetHome(db, me, now);
+        return await GetHome(ctx, db, me, now);
     }
 
     // ---- playing
@@ -273,6 +286,7 @@ public static class FunRunEndpoints
             if (e is not { Cancelled: false } || entry is not { LeftAt: null }) return Gone;
             if (now < e.StartAt - FunRunRules.LoadIn) return No("early");
             if (now > e.EndAt + FunRunRules.Late) return No("over");
+            if (e.Tournament == true && !FunRunChecks.ModsPass(ctx)) return No("mods");
             entry.LoadedAt ??= now;
             if (now >= e.StartAt)
             {
@@ -313,13 +327,13 @@ public static class FunRunEndpoints
 
     record Best(int UserId, int Score, double LastAt, DateTime At);
 
-    /// <summary>Everyone's best result in a run's finished tournaments, optionally only before a time and for some players.</summary>
+    /// <summary>Everyone's best result in a run's finished tournaments (in a Boss Run, once they're done themselves), optionally only before a time and for some players.</summary>
     static async Task<Dictionary<int, Best>> Bests(AppDbContext db, string kind, string run, DateTime now, int[]? users = null, DateTime? before = null)
     {
         var rows = await (
             from e in db.Set<FunRunEvent>()
             from x in e.Entries
-            where e.Kind == kind && e.Run == run && e.Tournament == true && !e.Cancelled && e.EndAt <= now
+            where e.Kind == kind && e.Run == run && e.Tournament == true && !e.Cancelled && (e.EndAt <= now || e.Kind == "Boss" && x.DoneAt != null)
                 && x.LeftAt == null && x.LoadedAt != null && x.Count > 0
                 && (users == null || users.Contains(x.UserId)) && (before == null || e.StartAt < before)
             select new Best(x.UserId, x.Score, x.LastAt, e.StartAt)).AsNoTracking().ToListAsync();

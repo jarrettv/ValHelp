@@ -1,8 +1,8 @@
 import EventHighlight from './EventHighlight';
-import { useEventsLatest } from '../hooks/useEvents';
+import { useHomeLatest } from '../hooks/useHomeEvents';
 
 export default function EventsLatest() {
-  const { data, isError, isPending } = useEventsLatest();
+  const { events, isError, isPending } = useHomeLatest();
 
   if (isPending) {
     return <div>Loading...</div>;
@@ -14,10 +14,10 @@ export default function EventsLatest() {
 
   return (
     <div>
-      {data.data.map(event => (
-        <EventHighlight key={event.id} event={event} />
+      {events.map(event => (
+        <EventHighlight key={event.to} event={event} to={event.to} />
       ))}
-      {data.data.length === 0 && <section className="competition empty">No recent events</section>}
+      {events.length === 0 && <section className="competition empty">No recent events</section>}
     </div>
   );
 };

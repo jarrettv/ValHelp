@@ -17,6 +17,8 @@ export interface EventRow {
   createdBy: string;
   isPrivate: boolean;
   ownerId: number;
+  /** A FunRun Boss Run: it ends when everyone is done, so its end isn't known ahead. */
+  noLimit?: boolean;
 }
 
 export interface EventRowPlayer {

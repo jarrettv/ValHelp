@@ -24,9 +24,9 @@ export default function EventHighlight({ event, to = `/events/${event.id}` }: Ev
       <div style={{ display: "flex" }}>
         <Trophy private={event.isPrivate} />
         <div className="competition-info">
-          <h3>{event.name} <small>{getEventHours()}</small></h3>
+          <h3>{event.name} {!event.noLimit && <small>{getEventHours()}</small>}</h3>
           <div className="timing">
-            { event.status === EventStatus.Live && <span style={{color:'gold'}}>LIVE for another <TimeUntil targetTime={new Date(event.endAt)} /></span> }
+            { event.status === EventStatus.Live && <span style={{color:'gold'}}>{event.noLimit ? <>LIVE for <TimeAgo targetTime={new Date(event.startAt)} /></> : <>LIVE for another <TimeUntil targetTime={new Date(event.endAt)} /></>}</span> }
             { event.status >= EventStatus.Over && <>Ended <TimeAgo targetTime={new Date(event.endAt)} /> ago</> }
           </div>
         </div>

@@ -12,6 +12,12 @@ export function getShortDateRange(startAt: Date, endAt: Date): string {
   return `${date} ${start}-${end}`;
 }
 
+/** When something without a set end starts. */
+export function getFriendlyStart(startAt: Date, short = false): string {
+  const style = short ? 'short' : 'long';
+  return `${startAt.toLocaleDateString(undefined, { weekday: style, year: 'numeric', month: style, day: 'numeric' })} ${startAt.toLocaleTimeString(undefined, { hour: 'numeric', minute: 'numeric' })}`;
+}
+
 export function toDateTimeLocalValue(isoValue: string | undefined | null): string {
   if (!isoValue) {
     return "";

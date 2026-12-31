@@ -18,23 +18,28 @@ public static partial class FunRunRules
     /// <summary>A hosted tournament this close to Saturday's official one takes its place.</summary>
     public static readonly TimeSpan SameDay = TimeSpan.FromHours(12);
 
+    /// <summary>Boss Runs have no time limit. Their event ends when everyone who loaded in is done, or after this many hours.</summary>
+    public const int BossOpenHours = 48;
+    /// <summary>Until then someone may still be on their way in, so a Boss Run event doesn't end sooner.</summary>
+    public static readonly TimeSpan BossWait = TimeSpan.FromHours(1);
+
     public static readonly TimeSpan OfficialUtc = TimeSpan.FromHours(20);
     public const int MaxHosted = 3, MaxDaysAhead = 60;
     static readonly TimeSpan MinAhead = TimeSpan.FromMinutes(15);
 
-    /// <summary>A preset that can be an event: how long it lasts and its world's Death Penalty.</summary>
+    /// <summary>A preset that can be an event: how long it lasts at most and its world's Death Penalty.</summary>
     public record Preset(int Hours, string DeathPenalty);
 
-    // Casual Hunt and Casual Rush never end, so they aren't here. Boss presets get 4 hours in an event.
+    // Casual Hunt and Casual Rush never end, so they aren't here.
     public static readonly Dictionary<(string kind, string run), Preset> Presets = new()
     {
         [("Trophy", "Hunt 4h")] = new(4, "Default"),
         [("Trophy", "Rush 4h")] = new(4, "Easy"),
         [("Trophy", "Quick 3h")] = new(3, "VeryEasy"),
-        [("Boss", "Classic")] = new(4, "Default"),
-        [("Boss", "Quick")] = new(4, "Easy"),
-        [("Boss", "Immortal")] = new(4, "Hardcore"),
-        [("Boss", "Relaxed")] = new(4, "VeryEasy"),
+        [("Boss", "Classic")] = new(BossOpenHours, "Default"),
+        [("Boss", "Quick")] = new(BossOpenHours, "Easy"),
+        [("Boss", "Immortal")] = new(BossOpenHours, "Hardcore"),
+        [("Boss", "Relaxed")] = new(BossOpenHours, "VeryEasy"),
     };
 
     // The mod's DeathPenalties: what a death and a logout cost a Trophy Run.
@@ -57,7 +62,7 @@ public static partial class FunRunRules
     /// <summary>These rules end up in other players' worlds, so only what the screen can set gets through.</summary>
     public static bool IsValid(string kind, Custom? c) =>
         c is { Modifiers: not null, Toggles: not null, Drops: not null, Markers: not null } &&
-        (kind == "Boss" ? c.Hours == 4 : c.Hours is >= 2 and <= 5) &&
+        (kind == "Boss" ? c.Hours == 0 : c.Hours is >= 2 and <= 5) &&
         c.Modifiers.All(m => Sliders.Contains(m.Key) && m.Value != null && Word().IsMatch(m.Value)) &&
         c.Toggles.Length <= 8 && c.Toggles.All(t => t != null && Word().IsMatch(t)) &&
         c.Drops is "Vanilla" or "Fair" or "Fixed" or "Hundred" && c.Markers is "Normal" or "Audible" or "Fast" &&
@@ -66,9 +71,9 @@ public static partial class FunRunRules
     [GeneratedRegex("^[A-Za-z]{1,24}$")]
     private static partial Regex Word();
 
-    /// <summary>How long the run lasts, or null if it can't be an event.</summary>
+    /// <summary>How long the event lasts at most, or null if it can't be an event.</summary>
     public static int? Hours(string kind, string run, Custom? custom) =>
-        run == "Custom" ? kind is "Trophy" or "Boss" && IsValid(kind, custom) ? custom!.Hours : null
+        run == "Custom" ? kind is "Trophy" or "Boss" && IsValid(kind, custom) ? kind == "Boss" ? BossOpenHours : custom!.Hours : null
         : custom == null && Presets.TryGetValue((kind, run), out var p) ? p.Hours : null;
 
     public static (int death, int logout) CostOf(FunRunEvent e)

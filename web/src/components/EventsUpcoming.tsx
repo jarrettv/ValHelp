@@ -1,8 +1,8 @@
-import { useEventsUpcoming } from '../hooks/useEvents';
+import { useHomeUpcoming } from '../hooks/useHomeEvents';
 import EventPreview from './EventPreview';
 
-export default function EventsLatest() {
-  const { data, isError, isPending } = useEventsUpcoming();
+export default function EventsUpcoming() {
+  const { events, isError, isPending } = useHomeUpcoming();
 
   if (isPending) {
     return <div>Loading...</div>;
@@ -14,12 +14,10 @@ export default function EventsLatest() {
 
   return (
     <div>
-      {data.data
-      .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime())
-      .map(event => (
-        <EventPreview key={event.id} event={event} />
+      {events.map(event => (
+        <EventPreview key={event.to} event={event} to={event.to} />
       ))}
-      {data.data.length === 0 && <section className="competition empty">No upcoming events</section>}
+      {events.length === 0 && <section className="competition empty">No upcoming events</section>}
     </div>
   );
 };

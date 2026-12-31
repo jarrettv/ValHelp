@@ -32,6 +32,7 @@ public class Site : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:valhelp", Db);
+        builder.UseSetting("FUNRUN_VERSION", "0.11.0");
         builder.UseSetting("DISCORD_OAUTH_CLIENT_ID", "x");
         builder.UseSetting("DISCORD_OAUTH_CLIENT_SECRET", "x");
         builder.ConfigureTestServices(s =>
@@ -82,6 +83,9 @@ public class Site : WebApplicationFactory<Program>
 public class Player(HttpClient http, int id)
 {
     public int Id => id;
+    /// <summary>What this player's game says about itself.</summary>
+    public string? Version = "0.11.0";
+    public string Mods = "";
 
     public static async Task<Player> New(Site site, string name)
     {
@@ -106,7 +110,10 @@ public class Player(HttpClient http, int id)
 
     public async Task<(HttpStatusCode code, JsonElement body)> Send(string method, string path, object? body = null)
     {
-        var r = await http.SendAsync(new HttpRequestMessage(new HttpMethod(method), "/api/funrun/" + path) { Content = body == null ? null : JsonContent.Create(body) });
+        var ask = new HttpRequestMessage(new HttpMethod(method), "/api/funrun/" + path) { Content = body == null ? null : JsonContent.Create(body) };
+        if (Version != null) ask.Headers.Add(FunRunChecks.VersionHeader, Version);
+        ask.Headers.Add(FunRunChecks.ModsHeader, Mods);
+        var r = await http.SendAsync(ask);
         var text = await r.Content.ReadAsStringAsync();
         return (r.StatusCode, text.StartsWith('{') || text.StartsWith('[') ? JsonDocument.Parse(text).RootElement : default);
     }
@@ -241,7 +248,7 @@ public class FunRunTests : IClassFixture<Site>, IAsyncLifetime
         await _b.Fails("gone", "PUT", $"events/{id}", to);
         await _a.Ok("PUT", $"events/{id}", to);
         var e = (await _a.Event(id))!.Value;
-        Assert.Equal(("Val-Con", "Quick", start.AddHours(6)), (Text(e, "name"), Text(e, "run"), e.GetProperty("endAt").GetDateTime()));
+        Assert.Equal(("Val-Con", "Quick", start.AddHours(2 + 48)), (Text(e, "name"), Text(e, "run"), e.GetProperty("endAt").GetDateTime()));
         await _b.Ok("POST", $"events/{id}/join");
         await _a.Fails("locked", "PUT", $"events/{id}", to);
         await _a.Fails("locked", "DELETE", $"events/{id}");
@@ -261,6 +268,7 @@ public class FunRunTests : IClassFixture<Site>, IAsyncLifetime
         await No("rules", new { kind = "Trophy", run = "Casual Hunt", startAt = start, @private = false });
         await No("rules", new { kind = "Boss", run = "Rush 4h", startAt = start, @private = false });
         await No("rules", new { kind = "Trophy", run = "Custom", startAt = start, @private = false });
+        await No("rules", new { kind = "Boss", run = "Custom", rules = Custom(hours: 4), startAt = start, @private = false }); // no time limit
         await No("rules", new { kind = "Trophy", run = "Rush 4h", rules = Custom(), startAt = start, @private = false });
         await No("rules", new { kind = "Trophy", run = "Custom", rules = Custom(hours: 9), startAt = start, @private = false });
         await No("rules", new { kind = "Trophy", run = "Custom", rules = Custom(toggle: "devcommands 1"), startAt = start, @private = false });
@@ -444,6 +452,61 @@ public class FunRunTests : IClassFixture<Site>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task Events_need_the_latest_version()
+    {
+        var id = await Official(Wed);
+        _a.Version = "0.10.9";
+        await _a.Fails("version", "POST", $"events/{id}/join");
+        await _a.Fails("version", "POST", "events", new { kind = "Trophy", run = "Rush 4h", startAt = Sat, @private = true });
+        _a.Version = null; // 0.10.0: told in words it has
+        await _a.Fails("rules", "POST", $"events/{id}/join");
+        Assert.Equal("Update FunRun to 0.11.0", Text((await _a.Event(id))!.Value, "name"));
+        Assert.Equal("0.11.0", Text((await _a.Ok("GET", "home")).GetProperty("check"), "latest"));
+        foreach (var v in new[] { "0.11.0", "0.12.0-beta" })
+        {
+            _a.Version = v;
+            await _a.Ok("POST", $"events/{id}/join");
+            Assert.Null(Text((await _a.Event(id))!.Value, "name"));
+        }
+
+        // Signed up, then a release came: no seed until they update, but once loaded in they can always go back.
+        await _site.Tick(Wed.AddMinutes(-9));
+        _a.Version = "0.10.9";
+        Assert.Null(Text((await _a.Event(id))!.Value, "seed"));
+        _a.Version = "0.11.0";
+        Assert.NotNull(Text((await _a.Event(id))!.Value, "seed"));
+        await _a.Ok("POST", $"events/{id}/progress", new { });
+        _a.Version = "0.10.9";
+        Assert.NotNull(Text((await _a.Event(id))!.Value, "seed"));
+    }
+
+    [Fact]
+    public async Task Automatic_events_are_named_after_their_runs()
+    {
+        var (practice, tournament) = (await Official(Wed), await Official(Sat));
+        var rows = (await _a.Ok("GET", "watch")).GetProperty("data").EnumerateArray().ToDictionary(e => e.GetProperty("id").GetInt32(), e => Text(e, "name"));
+        Assert.Equal("Quicky Practice", rows[practice]);
+        Assert.Equal("Rush Tournament", rows[tournament]);
+    }
+
+    [Fact]
+    public async Task Only_tournaments_refuse_mods()
+    {
+        var practice = await Official(Wed);
+        var tournament = await Official(Sat);
+        _a.Mods = "funrun.valheim,some%20cheat";
+        await _a.Ok("POST", $"events/{practice}/join");
+        await _a.Fails("mods", "POST", $"events/{tournament}/join");
+        _a.Mods = "funrun.valheim,com.oathorse.tuba,wearable_trophies,com.babelthuap.disablebuildmenudrag";
+        await _a.Ok("POST", $"events/{tournament}/join");
+        await _site.Tick(Sat.AddMinutes(-9));
+        _a.Mods = "some%20cheat";
+        await _a.Fails("mods", "POST", $"events/{tournament}/progress", new { });
+        _a.Mods = "";
+        await _a.Ok("POST", $"events/{tournament}/progress", new { });
+    }
+
+    [Fact]
     public async Task Private_events_are_watched_only_by_those_in_them()
     {
         var id = await _a.Host(Sat, secret: true);
@@ -481,6 +544,56 @@ public class FunRunTests : IClassFixture<Site>, IAsyncLifetime
         Assert.Equal([(_b.Id, 40), (_a.Id, 30)], await Board());
         Assert.Empty(await Board("Quick 3h")); // Wednesday is practice
         await _a.Fails("gone", "GET", "leaderboard?kind=Trophy&run=Custom");
+    }
+
+    static object Killed(bool done, params string[] bosses) =>
+        new { log = new { got = bosses.Select((b, i) => (b, t: 600.0 * (i + 1))).ToDictionary(x => x.b, x => x.t) }, done };
+
+    [Fact]
+    public async Task A_boss_run_ends_when_everyone_is_done()
+    {
+        var start = Sunday.AddDays(3);
+        var id = await _a.Host(start, "Quick", kind: "Boss");
+        foreach (var p in new[] { _b, _c }) await p.Ok("POST", $"events/{id}/join");
+        await _site.Tick(start.AddHours(-47));
+        await _site.Tick(start.AddMinutes(-9));
+        foreach (var p in new[] { _a, _b }) await p.Ok("POST", $"events/{id}/progress", new { }); // Runa never loads in
+        async Task<int[]> Board() => [.. (await _a.Ok("GET", "leaderboard?kind=Boss&run=Quick")).EnumerateArray().Select(r => r.GetProperty("player").GetProperty("id").GetInt32())];
+        async Task<DateTime> End() => (await _a.Ok("GET", $"events/{id}")).GetProperty("event").GetProperty("endAt").GetDateTime();
+
+        await _site.Tick(start.AddHours(30)); // far past any limit
+        await _a.Ok("POST", $"events/{id}/progress", Killed(true, "eikthyr", "elder"));
+        Assert.Equal([_a.Id], await Board()); // counts at once, with the other still playing
+        await _site.Tick();
+        Assert.Equal(start.AddHours(48), await End());
+        await _b.Ok("POST", $"events/{id}/progress", Killed(false, "eikthyr"));
+        await _site.Tick(start.AddHours(31));
+        await _b.Ok("POST", $"events/{id}/progress", Killed(true, "eikthyr"));
+        Assert.NotNull(await _a.Event(id));
+        await _site.Tick();
+        Assert.Equal(start.AddHours(31), await End());
+        Assert.Null(await _a.Event(id));
+        Assert.Equal([_a.Id, _b.Id], await Board());
+        var watch = await _a.Ok("GET", $"events/{id}/watch");
+        Assert.True(watch.GetProperty("noLimit").GetBoolean());
+        Assert.Equal(start.AddSeconds(1200 + 60), watch.GetProperty("playedTo").GetDateTime());
+    }
+
+    [Fact]
+    public async Task A_boss_run_waits_an_hour_for_latecomers_and_two_days_for_the_missing()
+    {
+        var start = Sunday.AddHours(3);
+        var id = await _a.Host(start, "Immortal", kind: "Boss");
+        await _b.Ok("POST", $"events/{id}/join");
+        await _site.Tick(start.AddMinutes(-9));
+        _site.Clock.Now = start.AddMinutes(5);
+        await _a.Ok("POST", $"events/{id}/progress", Killed(true));
+        await _site.Tick(start.AddMinutes(59));
+        await _b.Ok("POST", $"events/{id}/progress", Killed(false)); // late, but in
+        await _site.Tick(start.AddHours(47));
+        Assert.NotNull(await _a.Event(id));
+        await _site.Tick(start.AddHours(48));
+        Assert.Null(await _a.Event(id));
     }
 
     [Fact]

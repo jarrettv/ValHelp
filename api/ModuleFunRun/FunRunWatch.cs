@@ -28,7 +28,7 @@ public static class FunRunWatch
 
     // ---- paths, as the mod has them: 9 bytes a point (seconds as a float, x, z, how they got there)
 
-    const int PointBytes = 9, MaxPoints = 30_000;
+    const int PointBytes = 9, MaxPoints = 60_000;
     public const int MaxSent = 5_000;
     const byte Jump = 2, Respawn = 3;
 
@@ -173,18 +173,20 @@ public static class FunRunWatch
     // ---- the pages
 
     public record RowPlayer(int Id, string Name, string AvatarUrl, int Score);
-    public record Row(int Id, string Name, DateTime StartAt, DateTime EndAt, EventStatus Status, RowPlayer[] Players, string Mode, double Hours, string CreatedBy, bool IsPrivate, int OwnerId);
+    public record Row(int Id, string Name, DateTime StartAt, DateTime EndAt, EventStatus Status, RowPlayer[] Players, string Mode, double Hours, string CreatedBy, bool IsPrivate, int OwnerId, bool NoLimit);
     public record Log(string Code, DateTime At, int X, int Y, int Z);
     public record WatchPlayer(int UserId, string DiscordId, string Name, string AvatarUrl, string Stream, int Status, int Score, bool Loaded, bool Done, Log[] Logs);
+    /// <param name="NoLimit">A Boss Run: the end is when it closed, or will at the latest.</param>
+    /// <param name="PlayedTo">When the last thing in it happened, so its replay doesn't run on to the end with nobody playing.</param>
     public record Watch(int Id, string Name, string Kind, string Run, DateTime StartAt, DateTime EndAt, EventStatus Status, string Mode, string Seed,
-        bool? Tournament, bool IsPrivate, int OwnerId, bool In, WatchPlayer[] Players);
+        bool? Tournament, bool IsPrivate, int OwnerId, bool In, bool NoLimit, DateTime PlayedTo, WatchPlayer[] Players);
 
     const string Mode = "FunRun";
 
     static EventStatus StatusOf(FunRunEvent e, DateTime now) => now < e.StartAt ? EventStatus.New : now < e.EndAt ? EventStatus.Live : EventStatus.Over;
 
     static string Title(FunRunEvent e, Dictionary<int, (string name, string avatar)> people) =>
-        e.Name ?? (e.HostId is { } h ? $"{people.GetValueOrDefault(h).name}'s Event" : e.Tournament == true ? "Saturday Tournament" : "Wednesday Practice");
+        e.Name ?? (e.HostId is { } h ? $"{people.GetValueOrDefault(h).name}'s Event" : e.Tournament == true ? "Rush Tournament" : "Quicky Practice");
 
     static async Task<Dictionary<int, (string name, string avatar)>> People(AppDbContext db, IEnumerable<FunRunEvent> events)
     {
@@ -206,7 +208,7 @@ public static class FunRunWatch
         var rows = events.Select(e => new Row(e.Id, Title(e, people), e.StartAt, e.EndAt, StatusOf(e, now),
             [.. e.Entries.Where(x => x.LeftAt == null && people.ContainsKey(x.UserId)).Order(FunRunEndpoints.BestFirst)
                 .Select(x => new RowPlayer(x.UserId, people[x.UserId].name, people[x.UserId].avatar, x.Score))],
-            Mode, (e.EndAt - e.StartAt).TotalHours, e.HostId is { } h ? people.GetValueOrDefault(h).name ?? "" : "FunRun", e.Code != null, e.HostId ?? 0)).ToArray();
+            Mode, (e.EndAt - e.StartAt).TotalHours, e.HostId is { } h ? people.GetValueOrDefault(h).name ?? "" : "FunRun", e.Code != null, e.HostId ?? 0, e.Kind == "Boss")).ToArray();
         return Results.Ok(new { data = rows, total = rows.Length });
     }
 
@@ -220,10 +222,18 @@ public static class FunRunWatch
         var started = now >= e.StartAt;
         var paths = started ? await db.Set<FunRunPath>().AsNoTracking().Where(p => p.EventId == id).ToDictionaryAsync(p => p.UserId, p => Read(p.Points)) : [];
         return Results.Ok(new Watch(e.Id, Title(e, people), e.Kind, e.Run, e.StartAt, e.EndAt, StatusOf(e, now), Mode, started ? e.Seed ?? "" : "",
-            e.Tournament, e.Code != null, e.HostId ?? 0, FunRunEndpoints.IsIn(e, me),
+            e.Tournament, e.Code != null, e.HostId ?? 0, FunRunEndpoints.IsIn(e, me), e.Kind == "Boss", PlayedTo(e, paths.Values),
             [.. e.Entries.Where(x => x.LeftAt == null && people.ContainsKey(x.UserId)).Order(FunRunEndpoints.BestFirst).Select(x =>
                 new WatchPlayer(x.UserId, "", people[x.UserId].name, people[x.UserId].avatar, "", 0, x.Score, x.LoadedAt != null, x.DoneAt != null,
                     Logs(e, FunRunLog.Read(x.Log), paths.GetValueOrDefault(x.UserId) ?? [])))]));
+    }
+
+    static DateTime PlayedTo(FunRunEvent e, IEnumerable<List<Point>> paths)
+    {
+        if (e.Kind != "Boss") return e.EndAt;
+        var last = paths.Where(p => p.Count > 0).Select(p => (double)p[^1].T).Concat(e.Entries.Select(x => x.LastAt)).DefaultIfEmpty(0).Max();
+        var to = e.StartAt.AddSeconds(last + 60);
+        return to < e.EndAt ? to : e.EndAt;
     }
 
     /// <summary>What the site shows for a boss: its trophy, or for Kall, who has none, his picture.</summary>

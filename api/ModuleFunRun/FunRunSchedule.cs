@@ -6,7 +6,7 @@ namespace ValHelpApi.ModuleFunRun;
 
 /// <summary>
 /// Keeps events going without anyone looking after them: makes the official ones, settles hosted ones 48 hours ahead,
-/// and 10 minutes before the start makes the seed, or cancels an event nobody is in.
+/// 10 minutes before the start makes the seed or cancels an event nobody is in, and ends Boss Runs once everyone is done.
 /// </summary>
 public class FunRunSchedule(ILogger<FunRunSchedule> logger, IServiceScopeFactory scopes, TimeProvider clock, IConfiguration config, IHttpClientFactory http) : BackgroundService
 {
@@ -62,6 +62,12 @@ public class FunRunSchedule(ILogger<FunRunSchedule> logger, IServiceScopeFactory
                 ON CONFLICT (official_key) DO NOTHING
                 """, stop);
         }
+
+        // Boss Runs have no time limit: they end when nobody is playing any more.
+        var waited = now - FunRunRules.BossWait;
+        await events.Where(e => !e.Cancelled && e.Kind == "Boss" && e.EndAt > now && e.StartAt <= waited
+                && !e.Entries.Any(x => x.LeftAt == null && x.LoadedAt != null && x.DoneAt == null))
+            .ExecuteUpdateAsync(s => s.SetProperty(e => e.EndAt, now), stop);
 
         var soon = now + FunRunRules.LoadIn;
         foreach (var id in await events.Where(e => !e.Cancelled && e.Seed == null && e.StartAt <= soon && e.EndAt > now).Select(e => e.Id).ToListAsync(stop))

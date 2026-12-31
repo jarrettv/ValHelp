@@ -7,6 +7,7 @@ public static class FunRunActivate
     public static void AddFunRun(this IServiceCollection services)
     {
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<FunRunChecks>();
         services.AddHostedService<FunRunSchedule>();
         FunRunEndpoints.AddRateLimit(services);
     }

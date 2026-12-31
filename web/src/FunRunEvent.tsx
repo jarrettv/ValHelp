@@ -12,7 +12,7 @@ import Trophy from './components/Trophy';
 import { useAuth } from './contexts/AuthContext';
 import { EventStatus } from './domain/event';
 import { useFunRunEvent } from './hooks/useFunRunEvents';
-import { getFriendlyDateRange, getShortDateRange } from './utils/date';
+import { getFriendlyDateRange, getFriendlyStart, getShortDateRange } from './utils/date';
 
 // /events/funrun/:id: a FunRun event for people watching: the standings, and everyone on the map as they play.
 
@@ -41,7 +41,7 @@ export default function FunRunEvent() {
 
   const start = new Date(data.startAt), end = new Date(data.endAt);
   const live = data.status === EventStatus.Live;
-  const map = <EventMap event={data} pathsUrl={`/api/funrun/events/${id}/paths`} onClose={() => setTab('standings')} />;
+  const map = <EventMap event={{ ...data, endAt: data.playedTo }} pathsUrl={`/api/funrun/events/${id}/paths`} onClose={() => setTab('standings')} />;
   return (
     <div className={live ? 'competition live' : 'competition'}>
       <SEO title={data.name} path={`/events/funrun/${id}`} noindex={data.isPrivate} description={`FunRun ${data.kind === 'Boss' ? 'Boss Run' : 'Trophy Run'}, ${data.run}: standings and live map.`} />
@@ -49,17 +49,17 @@ export default function FunRunEvent() {
         <Trophy private={data.isPrivate} />
         <div className="competition-info">
           <h3 style={{ fontSize: '1.5rem' }}>{data.name}</h3>
-          <div className="timing wide">{getFriendlyDateRange(start, end)}</div>
-          <div className="timing mobile">{getShortDateRange(start, end)}</div>
+          <div className="timing wide">{data.noLimit ? getFriendlyStart(start) : getFriendlyDateRange(start, end)}</div>
+          <div className="timing mobile">{data.noLimit ? getFriendlyStart(start, true) : getShortDateRange(start, end)}</div>
           <div className="timing">
-            {data.kind === 'Boss' ? 'Boss Run' : 'Trophy Run'} · {data.run}{data.tournament !== null && <> · {data.tournament ? 'Tournament' : 'Practice'}</>}
+            {data.kind === 'Boss' ? 'Boss Run' : 'Trophy Run'} · {data.run}{data.tournament !== null && <> · {data.tournament ? 'Tournament' : 'Practice'}</>}{data.noLimit && <> · No time limit</>}
           </div>
         </div>
         {data.seed && <div className="seed"><div style={{ opacity: 0.6 }}>Seed</div><div style={{ marginTop: '-0.3rem' }}>{data.seed}</div></div>}
       </div>
 
       {data.status === EventStatus.New && <div className="status info">Starts in <TimeUntil targetTime={start} />. Sign up in the game, with <Link to="/mods/funrun">FunRun</Link>.</div>}
-      {live && <div className="status active">LIVE for another <TimeUntil targetTime={end} /></div>}
+      {live && <div className="status active">{data.noLimit ? <>LIVE for <TimeAgo targetTime={start} /></> : <>LIVE for another <TimeUntil targetTime={end} /></>}</div>}
       {data.status === EventStatus.Over && <div className="status info">Event ended <TimeAgo targetTime={end} /> ago</div>}
 
       {data.status === EventStatus.New ? <EventPlayers players={data.players} /> : (

@@ -9,6 +9,10 @@ export interface FunRunEvent extends Pick<Event, 'id' | 'name' | 'startAt' | 'en
   run: string;
   /** Null until it's settled, 48 hours ahead. */
   tournament: boolean | null;
+  /** A Boss Run: it ends when everyone is done, or after 2 days. */
+  noLimit: boolean;
+  /** When the last thing in it happened: the end of its replay. */
+  playedTo: Date;
 }
 
 async function get<T>(path: string): Promise<T> {
