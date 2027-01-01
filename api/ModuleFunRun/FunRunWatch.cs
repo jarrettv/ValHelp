@@ -208,7 +208,7 @@ public static class FunRunWatch
         var rows = events.Select(e => new Row(e.Id, Title(e, people), e.StartAt, e.EndAt, StatusOf(e, now),
             [.. e.Entries.Where(x => x.LeftAt == null && people.ContainsKey(x.UserId)).Order(FunRunEndpoints.BestFirst)
                 .Select(x => new RowPlayer(x.UserId, people[x.UserId].name, people[x.UserId].avatar, x.Score))],
-            Mode, (e.EndAt - e.StartAt).TotalHours, e.HostId is { } h ? people.GetValueOrDefault(h).name ?? "" : "FunRun", e.Code != null, e.HostId ?? 0, e.Kind == "Boss")).ToArray();
+            Mode, FunRunRules.Hours(e.Kind, e.Run, FunRunRules.ReadCustom(e.Rules)) ?? (e.EndAt - e.StartAt).TotalHours, e.HostId is { } h ? people.GetValueOrDefault(h).name ?? "" : "FunRun", e.Code != null, e.HostId ?? 0, e.Kind == "Boss")).ToArray();
         return Results.Ok(new { data = rows, total = rows.Length });
     }
 

@@ -20,8 +20,8 @@ public static partial class FunRunRules
 
     /// <summary>Boss Runs have no time limit. Their event ends when everyone who loaded in is done, or after this many hours.</summary>
     public const int BossOpenHours = 48;
-    /// <summary>Until then someone may still be on their way in, so a Boss Run event doesn't end sooner.</summary>
-    public static readonly TimeSpan BossWait = TimeSpan.FromHours(1);
+    /// <summary>How long an event waits for someone who said they're in but hasn't loaded in, once everyone else is done.</summary>
+    public static readonly TimeSpan Latecomers = TimeSpan.FromHours(1);
 
     public static readonly TimeSpan OfficialUtc = TimeSpan.FromHours(20);
     public const int MaxHosted = 3, MaxDaysAhead = 60;
@@ -51,7 +51,7 @@ public static partial class FunRunRules
 
     /// <summary>A custom run's rules, as the mod's New Run screen has them.</summary>
     public record Custom(int Hours, Dictionary<string, string> Modifiers, string[] Toggles, string Drops,
-        bool CheatDeath, bool Immortal, bool CloseInvasions, string Markers, float Boats, float Processing);
+        bool CheatDeath, bool Immortal, bool CloseInvasions, string Markers, float Boats, float Processing, bool MoreFun = false);
 
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public static Custom? ReadCustom(string? json) => json == null ? null : JsonSerializer.Deserialize<Custom>(json, Json);

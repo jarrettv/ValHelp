@@ -27,9 +27,43 @@ interface Release {
 // The page's sections, in order: the jump menu lists them and marks the one in view.
 const SECTIONS = [
   { id: 'features', label: 'Features' },
+  { id: 'more-fun', label: 'More Fun' },
   { id: 'install', label: 'Install' },
   { id: 'streamers', label: 'Streamer kit' },
   { id: 'changelog', label: 'Changelog' },
+];
+
+// The More Fun surprises: each stays closed until it's clicked, so nobody has them spoiled.
+const SURPRISES: { name: string; points: string[] }[] = [
+  {
+    name: 'Squirrel Trees',
+    points: ['About 1 in 20 birches is an autumn birch, with brown leaves', 'Chop one down for a Cured Squirrel Hamstring'],
+  },
+  {
+    name: 'Door Salvage',
+    points: ['Burial chamber doors drop 5 bronze nails', 'Frost cave gates drop 2 iron'],
+  },
+  {
+    name: 'Always Loot',
+    points: [
+      'The first chest in a troll cave always has a troll strength mead',
+      'No chest in the troll cave? A barrel near the entrance has the mead and 10 troll hide',
+      'No bear in the bear cave? A barrel has 20 honey, 20 blueberries and 10 bear hide',
+      'Smash the barrel for 10 wood and a barrel ring',
+    ],
+  },
+  {
+    name: 'Skill Lock',
+    points: ['Hang a boss trophy: every skill goes up 5 levels', 'Skills never drop below that again, even when you die'],
+  },
+  {
+    name: 'Easy Boss Hang',
+    points: [
+      'The first five bosses have their boss stone right at their altar',
+      'A trophy hung there also hangs at spawn, and the other way round',
+      'Take the boss power at either stone',
+    ],
+  },
 ];
 
 // The streamer kit: free to use in streams, thumbnails and videos. `dark` previews on the tile colour, `light` on a
@@ -110,7 +144,7 @@ export default function ModFunRun() {
           <h1>FunRun</h1>
           <ul className="funrun-tagline">
             <li>Speedrun Valheim: fresh world, fresh character, the clock is on</li>
-            <li>Boss Runs and Trophy Runs from a new <strong>Fun Games</strong> tab</li>
+            <li>Boss Runs and Trophy Runs from the <strong>All Runs</strong> tab</li>
           </ul>
         </div>
       </div>
@@ -118,7 +152,7 @@ export default function ModFunRun() {
       <div className="tracker-get">
         <a className="funrun-download" href={THUNDERSTORE} target="_blank" rel="noreferrer">Get FunRun on Thunderstore</a>
         <span className="tracker-meta">
-          {r ? <>Latest {r.version} · {r.released} · </> : null}<strong className="funrun-alpha">Alpha</strong>: tell us what breaks
+          {r ? <>Latest {r.version} · {r.released} · </> : null}<strong className="funrun-beta">Beta</strong>: tell us what breaks
         </span>
       </div>
 
@@ -133,6 +167,22 @@ export default function ModFunRun() {
         <FunRunFeatures />
       </section>
 
+      <section id="more-fun">
+        <h2>More Fun <span className="funrun-new">New</span></h2>
+        <p className="tracker-meta">
+          Surprises in the world. On in <strong>Quick 3h</strong> and in the <strong>Quick</strong> and <strong>Relaxed</strong> Boss Runs,
+          or tick <strong>More Fun</strong> in a Custom run. Click one to spoil it.
+        </p>
+        <div className="funrun-spoilers">
+          {SURPRISES.map(s => (
+            <details key={s.name}>
+              <summary>{s.name}<span>Spoiler</span></summary>
+              <ul>{s.points.map(p => <li key={p}>{p}</li>)}</ul>
+            </details>
+          ))}
+        </div>
+      </section>
+
       <section id="install">
         <h2>Install with Gale</h2>
         <p className="tracker-meta">
@@ -142,7 +192,7 @@ export default function ModFunRun() {
         <ol className="chars-steps">
           <li>In Gale, pick <strong>Valheim</strong> and make a profile, e.g. <em>FunRun</em>.</li>
           <li><strong>Browse</strong>: search for <strong>FunRun</strong> and install it. Gale adds BepInExPack for you.</li>
-          <li><strong>Launch game</strong>: the menu says <em>NOW WITH MORE FUN</em>.</li>
+          <li><strong>Launch game</strong>: the main menu now shows upcoming FunRun events, with <strong>New Run</strong> and <strong>All Runs</strong> buttons.</li>
         </ol>
         <ul className="funrun-kit-notes">
           <li>New version out? Gale shows it on the mod: click <strong>Update</strong>.</li>

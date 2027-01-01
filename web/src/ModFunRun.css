@@ -4,7 +4,7 @@
 .funrun-hero p { margin-bottom: 0; }
 .funrun-tagline { margin: 4px 0 0; padding-left: 18px; color: #a6adb5; line-height: 1.5; }
 .funrun-tagline strong { color: #e6edf3; }
-strong.funrun-alpha { color: #ffb347; }
+strong.funrun-beta { color: #ffb347; }
 .funrun-thanks { color: #a6adb5; font-size: 14px; margin: 26px 0 8px; }
 
 /* The jump menu: sticks to the top of the page's scroller, and marks the section in view. */
@@ -23,6 +23,17 @@ strong.funrun-alpha { color: #ffb347; }
 .funrun-jump a:hover { color: #e6edf3; background: rgba(255, 255, 255, 0.06); }
 .funrun-jump a.active { color: #10140c; background: #8cff3a; }
 .funrun-page section { scroll-margin-top: 64px; }
+
+/* More Fun: each surprise is closed, tagged Spoiler, until it's clicked. */
+.funrun-spoilers { display: grid; gap: 8px; margin: 12px 0 22px; }
+.funrun-spoilers details { border: 1px solid #30363d; border-radius: 10px; background: rgba(255, 255, 255, 0.03); }
+.funrun-spoilers summary { padding: 12px 16px; color: #e6edf3; font-weight: 600; cursor: pointer; }
+.funrun-spoilers summary span {
+  margin-left: 10px; padding: 2px 8px; border-radius: 999px;
+  background: rgba(255, 179, 71, 0.14); color: #ffb347; font-size: 11px; font-weight: 700;
+}
+.funrun-spoilers details[open] summary span { display: none; }
+.funrun-spoilers ul { margin: 0; padding: 0 16px 12px 36px; color: #a6adb5; font-size: 14px; line-height: 1.5; }
 
 /* Streamer kit: a preview on a backdrop that suits the asset, its name and size. Wide assets span two columns. */
 .funrun-kit-notes { margin: 0 0 12px; padding-left: 18px; color: #a6adb5; font-size: 14px; line-height: 1.5; }

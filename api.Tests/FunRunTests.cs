@@ -259,6 +259,20 @@ public class FunRunTests : IClassFixture<Site>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task More_fun_reaches_everyone_and_old_rules_go_without()
+    {
+        object Rules(bool moreFun) => new
+        {
+            hours = 4, modifiers = new Dictionary<string, string>(), toggles = Array.Empty<string>(), drops = "Fair",
+            cheatDeath = false, immortal = false, closeInvasions = false, markers = "Normal", boats = 1, processing = 1, moreFun,
+        };
+        var id = await _a.Host(Sunday.AddDays(4), "Custom", rules: Rules(true));
+        Assert.True((await _b.Event(id))!.Value.GetProperty("rules").GetProperty("moreFun").GetBoolean());
+        var old = await _a.Host(Sunday.AddDays(5), "Custom", rules: Custom()); // from a version without it
+        Assert.False((await _b.Event(old))!.Value.GetProperty("rules").GetProperty("moreFun").GetBoolean());
+    }
+
+    [Fact]
     public async Task Bad_events_are_refused()
     {
         var start = Sunday.AddDays(4);
@@ -594,6 +608,44 @@ public class FunRunTests : IClassFixture<Site>, IAsyncLifetime
         Assert.NotNull(await _a.Event(id));
         await _site.Tick(start.AddHours(48));
         Assert.Null(await _a.Event(id));
+    }
+
+    [Fact]
+    public async Task Any_event_ends_as_soon_as_everyone_in_it_is_done()
+    {
+        var id = await Official(Sat);
+        foreach (var p in new[] { _a, _b }) await p.Ok("POST", $"events/{id}/join");
+        await _site.Tick(Sat.AddMinutes(-9));
+        foreach (var p in new[] { _a, _b }) await p.Ok("POST", $"events/{id}/progress", new { });
+        object Got(string trophy, bool done) => new { log = new { got = new Dictionary<string, double> { [trophy] = 100 } }, done };
+        async Task<int> Ranked() => (await _a.Ok("GET", "leaderboard?kind=Trophy&run=Rush%204h")).GetArrayLength();
+
+        await _site.Tick(Sat.AddMinutes(20));
+        await _a.Ok("POST", $"events/{id}/progress", Got("TrophyWolf", true));
+        await _site.Tick();
+        Assert.NotNull(await _a.Event(id)); // the other is still playing
+        Assert.Equal(0, await Ranked());
+        await _b.Ok("POST", $"events/{id}/progress", Got("TrophyBoar", true));
+        await _site.Tick();
+        Assert.Null(await _a.Event(id));
+        Assert.Equal(Sat.AddMinutes(20), (await _a.Ok("GET", $"events/{id}")).GetProperty("event").GetProperty("endAt").GetDateTime());
+        Assert.Equal(2, await Ranked());
+        var row = (await _a.Ok("GET", "watch")).GetProperty("data").EnumerateArray().Single(e => e.GetProperty("id").GetInt32() == id);
+        Assert.Equal(4, row.GetProperty("hours").GetDouble()); // still the time limit it had
+    }
+
+    [Fact]
+    public async Task An_event_waits_an_hour_for_someone_who_has_not_loaded_in()
+    {
+        var id = await Official(Sat);
+        foreach (var p in new[] { _a, _b }) await p.Ok("POST", $"events/{id}/join");
+        await _site.Tick(Sat.AddMinutes(-9));
+        await _site.Tick(Sat.AddMinutes(5));
+        await _a.Ok("POST", $"events/{id}/progress", new { done = true });
+        await _site.Tick(Sat.AddMinutes(59));
+        Assert.NotNull(await _b.Event(id));
+        await _site.Tick(Sat.AddMinutes(60));
+        Assert.Null(await _b.Event(id));
     }
 
     [Fact]
