@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.1 (beta 2)
+
+- When a run is over, every boss altar shows on the map. The ones you found are crossed off, so you can see what you missed.
+- Boss cinematics no longer play when you sleep during a run.
+
 ## 0.12.0 (beta 1)
 
 - New world modifier, **More Fun**: a few surprises to find. It's on in Quick 3h and in the Quick and Relaxed Boss Runs, and up to you in Custom.
