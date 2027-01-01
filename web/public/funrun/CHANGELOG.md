@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0 (beta 1)
+
+- New world modifier, **More Fun**: a few surprises to find. It's on in Quick 3h and in the Quick and Relaxed Boss Runs, and up to you in Custom.
+- Events are final as soon as everyone in them has ended their run, and the standings say so right away.
+- The pause menu shows the FunRun icon.
+- FunRun is now in beta.
+
 ## 0.11.1 (alpha 12)
 
 - **End Run** (was Forfeit) in the pause menu now ends Boss Runs and Boss Run events too. The bosses you've killed so far are your result.
